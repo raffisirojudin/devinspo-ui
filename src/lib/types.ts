@@ -1,0 +1,97 @@
+export type StyleId =
+  | "minimalist"
+  | "glassmorphism"
+  | "brutalism"
+  | "corporate"
+  | "modern-dark"
+  | "retro";
+
+export type CategoryId = "saas" | "portfolio" | "ecommerce" | "agency" | "event";
+
+export type SectionId =
+  | "navbar"
+  | "hero"
+  | "logos"
+  | "features"
+  | "stats"
+  | "showcase"
+  | "pricing"
+  | "testimonials"
+  | "faq"
+  | "cta"
+  | "footer";
+
+export type OutputFormat = "html" | "jsx";
+export type DeviceId = "desktop" | "tablet" | "mobile";
+export type Engine = "local" | "ai";
+
+export type RadiusMood = "default" | "sharp" | "round";
+export type FontMood = "default" | "modern" | "editorial" | "mono" | "bold";
+
+export interface DesignSpec {
+  style: StyleId;
+  category: CategoryId;
+  /** Hex primary color, e.g. #6366f1 */
+  primary: string;
+  /** Hex accent color */
+  accent: string;
+  paletteId: string;
+  reference?: string;
+  brandName: string;
+  sections: SectionId[];
+  /** Seed used to pick copy / visual variants */
+  seed: number;
+  /** 1 = normal, 2 = large, 3 = extra large hero */
+  heroScale: 1 | 2 | 3;
+  radius: RadiusMood;
+  fontMood: FontMood;
+  headline?: string;
+  notes?: string;
+}
+
+export interface DesignInputs {
+  prompt: string;
+  style: StyleId;
+  category: CategoryId;
+  paletteId: string;
+  customColor: string;
+  reference: string;
+}
+
+export interface DesignVersion {
+  id: string;
+  engine: Engine;
+  spec: DesignSpec | null;
+  html: string;
+  jsx?: string;
+  title: string;
+  summary: string;
+  prompt: string;
+  createdAt: number;
+}
+
+export interface SavedDesign {
+  id: string;
+  title: string;
+  prompt: string;
+  html: string;
+  jsx?: string;
+  spec: DesignSpec | null;
+  engine: Engine;
+  style: StyleId | null;
+  category: CategoryId | null;
+  createdAt: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  createdAt: number;
+}
+
+export interface GeneratorConfig {
+  engine: Engine;
+  provider: string | null;
+  model: string | null;
+}

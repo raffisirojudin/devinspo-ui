@@ -1,0 +1,534 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-grotesk), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --app-bg: #08080d;
+  --app-panel: #0b0b12;
+  --app-elevated: #101019;
+  --app-border: rgba(255, 255, 255, 0.07);
+  --app-accent: #8b5cf6;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--app-bg);
+  color: #f4f4f5;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  overflow: hidden;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(139, 92, 246, 0.35);
+  color: #fff;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(167, 139, 250, 0.85);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ */
+/* App shell                                                           */
+/* ------------------------------------------------------------------ */
+
+.app-shell {
+  background:
+    radial-gradient(1100px 560px at 8% -12%, rgba(124, 92, 255, 0.16), transparent 62%),
+    radial-gradient(900px 520px at 102% -6%, rgba(56, 189, 248, 0.1), transparent 58%),
+    #08080d;
+}
+
+.panel-surface {
+  background: linear-gradient(180deg, rgba(14, 14, 23, 0.92), rgba(10, 10, 17, 0.94));
+}
+
+.preview-canvas {
+  background-color: #0a0a11;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.075) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.btn-generate {
+  background: linear-gradient(120deg, #8b5cf6 0%, #6366f1 52%, #3b82f6 100%);
+  box-shadow:
+    0 14px 34px -14px rgba(99, 102, 241, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.btn-generate:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow:
+    0 18px 40px -14px rgba(124, 92, 255, 1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.btn-generate:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-generate:disabled {
+  opacity: 0.62;
+}
+
+.color-input {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.color-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.color-input::-webkit-color-swatch {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+}
+
+.color-input::-moz-color-swatch {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Scrollbars                                                          */
+/* ------------------------------------------------------------------ */
+
+.scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.scroll-slim::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.scroll-slim::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll-slim::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.scroll-slim::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+.scroll-dark {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 92, 246, 0.45) transparent;
+}
+
+.scroll-dark::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+.scroll-dark::-webkit-scrollbar-thumb {
+  background: rgba(139, 92, 246, 0.35);
+  border-radius: 999px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Animations                                                          */
+/* ------------------------------------------------------------------ */
+
+@keyframes app-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: app-fade-up 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes app-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: app-fade-in 0.2s ease both;
+}
+
+@keyframes app-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-drawer-in {
+  animation: app-drawer-in 0.28s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+}
+
+@keyframes app-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-pop {
+  animation: app-pop 0.24s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+}
+
+@keyframes app-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-app-spin {
+  animation: app-spin 0.9s linear infinite;
+}
+
+@keyframes app-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, 0.055);
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.09), transparent);
+  animation: app-shimmer 1.7s ease-in-out infinite;
+}
+
+@keyframes app-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+.progress-indeterminate {
+  position: relative;
+  overflow: hidden;
+}
+
+.progress-indeterminate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 32%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8b5cf6, #38bdf8);
+  animation: app-progress 1.35s ease-in-out infinite;
+}
+
+@keyframes app-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-1px);
+  }
+}
+
+.typing-dot {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: currentColor;
+  animation: app-dot 1.2s infinite ease-in-out;
+}
+
+.typing-dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing-dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes app-cursor {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.stream-cursor::after {
+  content: "▍";
+  margin-left: 1px;
+  color: #a78bfa;
+  animation: app-cursor 1s steps(1) infinite;
+}
+
+@keyframes app-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.animate-float-slow {
+  animation: app-float 6s ease-in-out infinite;
+}
+
+@keyframes app-pulse-ring {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+.animate-pulse-ring {
+  animation: app-pulse-ring 2s cubic-bezier(0.2, 0.7, 0.2, 1) infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/* Code viewer (Prism token theme)                                     */
+/* ------------------------------------------------------------------ */
+
+.code-block {
+  color: #d7dbea;
+  font-family: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  tab-size: 2;
+}
+
+.code-block .token.comment,
+.code-block .token.prolog,
+.code-block .token.cdata {
+  color: #616b84;
+  font-style: italic;
+}
+
+.code-block .token.doctype,
+.code-block .token.doctype .token.doctype-tag {
+  color: #7c86a2;
+}
+
+.code-block .token.doctype .token.name {
+  color: #93c5fd;
+}
+
+.code-block .token.punctuation {
+  color: #8b94ad;
+}
+
+.code-block .token.tag,
+.code-block .token.tag .token.punctuation {
+  color: #f472b6;
+}
+
+.code-block .token.tag .token.class-name {
+  color: #f472b6;
+}
+
+.code-block .token.tag .token.attr-name {
+  color: #93c5fd;
+}
+
+.code-block .token.attr-name {
+  color: #93c5fd;
+}
+
+.code-block .token.attr-value,
+.code-block .token.attr-value .token.punctuation {
+  color: #86efac;
+}
+
+.code-block .token.attr-value .token.attr-value {
+  color: #86efac;
+}
+
+.code-block .token.string,
+.code-block .token.char,
+.code-block .token.attr-value {
+  color: #86efac;
+}
+
+.code-block .token.template-string {
+  color: #86efac;
+}
+
+.code-block .token.template-punctuation {
+  color: #7dd3fc;
+}
+
+.code-block .token.interpolation {
+  color: #d7dbea;
+}
+
+.code-block .token.interpolation-punctuation {
+  color: #c4b5fd;
+}
+
+.code-block .token.keyword,
+.code-block .token.module,
+.code-block .token.control-flow,
+.code-block .token.boolean,
+.code-block .token.important,
+.code-block .token.atrule {
+  color: #c4b5fd;
+}
+
+.code-block .token.atrule .token.rule {
+  color: #f9a8d4;
+}
+
+.code-block .token.function,
+.code-block .token.function-variable,
+.code-block .token.class-name {
+  color: #7dd3fc;
+}
+
+.code-block .token.number,
+.code-block .token.unit,
+.code-block .token.hexcode,
+.code-block .token.color {
+  color: #fbbf24;
+}
+
+.code-block .token.selector {
+  color: #f9a8d4;
+}
+
+.code-block .token.property {
+  color: #93c5fd;
+}
+
+.code-block .token.operator,
+.code-block .token.entity,
+.code-block .token.url,
+.code-block .token.symbol {
+  color: #a5b4fc;
+}
+
+.code-block .token.operator.arrow,
+.code-block .token.operator.combinator {
+  color: #f9a8d4;
+}
+
+.code-block .token.script,
+.code-block .token.style {
+  color: #d7dbea;
+}
+
+.code-block .token.script-punctuation {
+  color: #f472b6;
+}
+
+.code-block .token.plain-text {
+  color: #d7dbea;
+}
+
+.code-block .token.regex,
+.code-block .token.variable {
+  color: #fda4af;
+}
+
+.code-block .token.builtin,
+.code-block .token.constant {
+  color: #fbbf24;
+}
+
+.code-block .token.namespace {
+  opacity: 0.75;
+}
+
+.code-block .token.deleted {
+  color: #fda4af;
+}
+
+.code-block .token.inserted {
+  color: #86efac;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
