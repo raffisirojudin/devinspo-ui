@@ -59,25 +59,59 @@ function btn(
   );
 }
 
+/* ------------------------------------------------------------------ */
+/* Layout helpers                                                      */
+/* ------------------------------------------------------------------ */
+
+type Align = "left" | "center";
+
+/** Styles built around an editorial grid use left-aligned section heads. */
+function headAlign(ctx: RenderCtx): Align {
+  if (ctx.spec.category === "event") return "center";
+  return ["minimalist", "brutalism", "modern-dark", "retro"].includes(ctx.theme.style) ? "left" : "center";
+}
+
+function pad2(n: number): string {
+  return n < 10 ? `0${n}` : String(n);
+}
+
 function sectionHead(
   ctx: RenderCtx,
   intro: SectionIntro,
-  opts: { center?: boolean; className?: string; highlightOverride?: string } = {},
+  index: number,
+  opts: { align?: Align; className?: string; highlightOverride?: string } = {},
 ): VNode {
   const t = ctx.theme;
-  const center = opts.center ?? true;
+  const align = opts.align ?? headAlign(ctx);
+  const eyebrowText = fill(intro.eyebrow, ctx.brand);
+
+  if (align === "center") {
+    return h(
+      "div",
+      { class: cx("mx-auto max-w-2xl text-center", opts.className) },
+      h("span", { class: t.eyebrow }, eyebrowText),
+      h("h2", { class: cx(t.h2, "mt-4") }, ...richText(ctx, intro.title, opts.highlightOverride)),
+      h("p", { class: cx(t.sub, "mt-4") }, fill(intro.sub, ctx.brand)),
+    );
+  }
+
   return h(
     "div",
-    { class: cx(center ? "mx-auto max-w-2xl text-center" : "max-w-2xl", opts.className) },
+    { class: cx("max-w-2xl", opts.className) },
     h(
-      "span",
-      { class: t.eyebrow },
-      h("span", { class: "inline-block h-1.5 w-1.5 rounded-full bg-current" }),
-      fill(intro.eyebrow, ctx.brand),
+      "div",
+      { class: "flex items-center gap-3" },
+      h("span", { class: cx(t.label, "shrink-0") }, pad2(index)),
+      h("span", { class: cx("h-px w-8 shrink-0", t.rule) }),
+      h("span", { class: t.label }, eyebrowText),
     ),
-    h("h2", { class: cx(t.h2, "mt-4") }, ...richText(ctx, intro.title, opts.highlightOverride)),
-    h("p", { class: cx(t.sub, "mt-4") }, fill(intro.sub, ctx.brand)),
+    h("h2", { class: cx(t.h2, "mt-5") }, ...richText(ctx, intro.title, opts.highlightOverride)),
+    h("p", { class: cx(t.sub, "mt-4 max-w-xl") }, fill(intro.sub, ctx.brand)),
   );
+}
+
+function container(className?: string): string {
+  return cx("mx-auto max-w-6xl px-5 sm:px-8", className);
 }
 
 function logo(ctx: RenderCtx): VNode {
@@ -168,53 +202,66 @@ function Navbar(ctx: RenderCtx): VNode {
 function Hero(ctx: RenderCtx): VNode {
   const t = ctx.theme;
   const { content, spec, brand } = ctx;
-  const center = spec.category === "event";
+  const centered = spec.category === "event" || (t.style === "glassmorphism" && spec.category === "saas");
   const headline = spec.headline?.trim() ? spec.headline : ctx.pick(content.headlines, 7);
   const eyebrow = ctx.pick(content.heroEyebrows, 3);
   const sub = ctx.pick(content.subs, 5);
 
+  const eyebrowNode = centered
+    ? h("span", { class: cx(t.eyebrow, "animate-rise") }, fill(eyebrow, brand))
+    : h(
+        "span",
+        { class: cx(t.label, "flex animate-rise items-center gap-3") },
+        h("span", { class: cx("inline-block h-px w-7", t.rule) }),
+        fill(eyebrow, brand),
+      );
+
   const copy = h(
     "div",
-    { class: cx("relative min-w-0", center && "mx-auto max-w-3xl text-center") },
+    { class: cx("relative min-w-0", centered && "mx-auto max-w-3xl text-center") },
+    eyebrowNode,
     h(
-      "span",
-      { class: cx(t.eyebrow, "animate-rise") },
-      h("span", { class: "inline-block h-1.5 w-1.5 rounded-full bg-current" }),
-      fill(eyebrow, brand),
+      "h1",
+      { class: cx(t.h1, "mt-6 animate-rise", centered && "mx-auto") },
+      ...richText(ctx, headline),
     ),
-    h("h1", { class: cx(t.h1, "mt-6 animate-rise") }, ...richText(ctx, headline)),
     h(
       "p",
-      { class: cx(t.lead, "mt-6 max-w-xl", center && "mx-auto") },
+      { class: cx(t.lead, "mt-6", centered ? "mx-auto max-w-xl" : "max-w-lg") },
       fill(sub, brand),
     ),
     h(
       "div",
-      { class: cx("mt-8 flex flex-col gap-3 sm:flex-row sm:items-center", center && "justify-center") },
+      { class: cx("mt-8 flex flex-col gap-3 sm:flex-row sm:items-center", centered && "justify-center") },
       btn(ctx, content.ctaPrimary, primaryHref(ctx), "primary"),
       btn(ctx, content.ctaSecondary, secondaryHref(ctx), "secondary"),
     ),
     h(
       "p",
-      { class: cx(t.muted, "mt-5 flex items-center gap-2 text-sm", center && "justify-center") },
+      { class: cx(t.muted, "mt-5 flex items-center gap-2 text-sm", centered && "justify-center") },
       icon("check-circle", cx("h-4 w-4 shrink-0", t.check)),
       h("span", null, fill(content.heroNote, brand)),
     ),
   );
 
-  const visual = h("div", { class: "relative min-w-0" }, heroVisual(ctx));
+  const visual = h(
+    "div",
+    { class: cx("relative min-w-0", centered && (spec.category === "event" ? "mx-auto mt-2 w-full" : "mx-auto mt-14 w-full max-w-3xl sm:mt-16")) },
+    heroVisual(ctx),
+  );
 
   return h(
     "section",
     { id: "top", class: cx("relative scroll-mt-24 overflow-hidden", t.sectionLayer, t.heroPadding) },
     heroDeco(ctx),
-    center
-      ? h("div", { class: "relative mx-auto max-w-6xl px-5 sm:px-8" }, copy, visual)
+    centered
+      ? h("div", { class: container("relative") }, copy, visual)
       : h(
           "div",
           {
-            class:
-              "relative mx-auto grid max-w-6xl items-center gap-14 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12",
+            class: container(
+              "relative grid items-center gap-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12",
+            ),
           },
           copy,
           visual,
@@ -261,12 +308,36 @@ function Logos(ctx: RenderCtx): VNode {
   }
 
   const chipStyle = ["portfolio", "agency", "event"].includes(spec.category);
+  const logoNodes = content.logos.map((name) =>
+    chipStyle
+      ? h("span", { class: cx(t.chip, "font-semibold") }, name)
+      : h("span", { class: "font-display text-lg font-semibold tracking-tight opacity-50 sm:text-xl" }, name),
+  );
+
+  // Editorial styles: label on the left, wordmarks beside it between hairlines.
+  if (headAlign(ctx) === "left") {
+    return h(
+      "section",
+      { id: "trusted", class: cx("relative scroll-mt-24 py-10 sm:py-12", t.sectionLayer) },
+      h(
+        "div",
+        { class: container() },
+        h(
+          "div",
+          { class: cx("flex flex-col gap-5 border-y py-8 sm:flex-row sm:items-center sm:justify-between sm:gap-10", t.softBorder) },
+          h("p", { class: cx("max-w-[13rem] shrink-0 text-xs leading-relaxed", t.muted) }, fill(content.logosTitle, ctx.brand)),
+          h("div", { class: cx("flex flex-wrap items-center gap-x-8 gap-y-3", chipStyle && "gap-x-3 gap-y-3") }, logoNodes),
+        ),
+      ),
+    );
+  }
+
   return h(
     "section",
     { id: "trusted", class: cx("relative scroll-mt-24 py-10 sm:py-12", t.sectionLayer) },
     h(
       "div",
-      { class: "mx-auto max-w-6xl px-5 sm:px-8" },
+      { class: container() },
       h(
         "p",
         { class: cx("text-center text-xs font-semibold uppercase tracking-[0.18em]", t.muted) },
@@ -275,11 +346,7 @@ function Logos(ctx: RenderCtx): VNode {
       h(
         "div",
         { class: cx("mt-6 flex flex-wrap items-center justify-center gap-x-10 gap-y-4", chipStyle && "gap-x-3 gap-y-3") },
-        content.logos.map((name) =>
-          chipStyle
-            ? h("span", { class: cx(t.chip, "font-semibold") }, name)
-            : h("span", { class: "font-display text-lg font-semibold tracking-tight opacity-50 sm:text-xl" }, name),
-        ),
+        logoNodes,
       ),
     ),
   );
@@ -289,19 +356,160 @@ function Logos(ctx: RenderCtx): VNode {
 /* Features                                                            */
 /* ------------------------------------------------------------------ */
 
-function Features(ctx: RenderCtx): VNode {
+function FeaturesEditorial(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
+  const { content } = ctx;
   return h(
     "section",
     { id: "features", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
     h(
       "div",
-      { class: "mx-auto max-w-6xl px-5 sm:px-8" },
-      sectionHead(ctx, ctx.content.featuresIntro),
+      { class: container("grid gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16") },
       h(
         "div",
-        { class: "mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-3" },
-        ctx.content.features.map((f) =>
+        { class: "lg:sticky lg:top-28 lg:self-start" },
+        sectionHead(ctx, content.featuresIntro, index),
+      ),
+      h(
+        "div",
+        { class: cx("border-b", t.softBorder) },
+        content.features.map((f, i) =>
+          h(
+            "article",
+            { class: cx("grid grid-cols-[2.25rem_1fr_auto] items-start gap-4 border-t py-7 sm:gap-6", t.softBorder) },
+            h("span", { class: cx("pt-1.5 font-mono text-[11px]", t.muted) }, pad2(i + 1)),
+            h(
+              "div",
+              { class: "min-w-0" },
+              h("h3", { class: "font-display text-2xl leading-tight tracking-tight" }, f.title),
+              h("p", { class: cx("mt-2 max-w-xl text-[15px] leading-relaxed", t.muted) }, f.desc),
+            ),
+            h("span", { class: cx("pt-1 text-zinc-400", t.check) }, icon(f.icon, "h-5 w-5")),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function FeaturesBento(ctx: RenderCtx, index: number): VNode {
+  const t = ctx.theme;
+  const { content } = ctx;
+  return h(
+    "section",
+    { id: "features", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
+    h(
+      "div",
+      { class: container() },
+      sectionHead(ctx, content.featuresIntro, index),
+      h(
+        "div",
+        { class: "mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3 lg:gap-5" },
+        content.features.map((f, i) => {
+          const big = i === 0;
+          // First and last cards span two columns so the 6 features + CTA tile fill a 3-column bento grid.
+          const wide = big || i === content.features.length - 1;
+          return h(
+            "article",
+            {
+              class: cx(
+                t.card,
+                t.cardHover,
+                "relative flex flex-col overflow-hidden",
+                wide && "md:col-span-2",
+                big && "lg:p-9",
+              ),
+            },
+            h(
+              "span",
+              {
+                class: cx(
+                  "pointer-events-none absolute right-6 top-5 select-none font-display text-5xl font-bold leading-none",
+                  big ? "text-6xl lg:text-7xl" : "text-5xl",
+                  "opacity-[0.07]",
+                ),
+                "aria-hidden": "true",
+              },
+              pad2(i + 1),
+            ),
+            h("span", { class: cx(t.iconWrap, "relative"), "aria-hidden": "true" }, icon(f.icon, "h-5 w-5")),
+            h(
+              "h3",
+              { class: cx("relative mt-6 font-display font-semibold leading-snug", big ? "text-2xl sm:text-3xl" : "text-xl") },
+              f.title,
+            ),
+            h("p", { class: cx("relative mt-3 max-w-md text-sm leading-relaxed sm:text-[15px]", t.muted) }, f.desc),
+          );
+        }),
+        h(
+          "a",
+          {
+            href: linkIf(ctx, "cta", linkIf(ctx, "pricing", linkIf(ctx, "showcase", "#top"))),
+            class: cx(
+              t.card,
+              t.cardHover,
+              "group flex flex-col justify-between gap-8 md:col-span-2 lg:col-span-1",
+            ),
+          },
+          h("span", { class: cx(t.iconWrap, "bg-brand-500", t.onBrand) }, icon("arrow-up-right", "h-5 w-5")),
+          h(
+            "div",
+            null,
+            h("p", { class: "font-display text-xl font-semibold" }, "Siap mulai?"),
+            h("p", { class: cx("mt-1.5 text-sm", t.muted) }, "Lihat detail dan langkah berikutnya."),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function FeaturesNumbered(ctx: RenderCtx, index: number): VNode {
+  const t = ctx.theme;
+  const { content } = ctx;
+  return h(
+    "section",
+    { id: "features", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
+    h(
+      "div",
+      { class: container() },
+      sectionHead(ctx, content.featuresIntro, index),
+      h(
+        "div",
+        { class: "mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3" },
+        content.features.map((f, i) =>
+          h(
+            "article",
+            { class: cx(t.card, t.cardHover) },
+            h(
+              "div",
+              { class: "flex items-start justify-between gap-4" },
+              h("span", { class: t.iconWrap }, icon(f.icon, "h-5 w-5")),
+              h("span", { class: cx("select-none leading-none", t.num) }, pad2(i + 1)),
+            ),
+            h("h3", { class: cx(t.h3, "mt-7") }, f.title),
+            h("p", { class: cx("mt-3 text-sm leading-relaxed sm:text-[15px]", t.muted) }, f.desc),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function FeaturesCards(ctx: RenderCtx, index: number): VNode {
+  const t = ctx.theme;
+  const { content } = ctx;
+  return h(
+    "section",
+    { id: "features", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
+    h(
+      "div",
+      { class: container() },
+      sectionHead(ctx, content.featuresIntro, index),
+      h(
+        "div",
+        { class: "mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3 lg:gap-6" },
+        content.features.map((f) =>
           h(
             "article",
             { class: cx(t.card, t.cardHover) },
@@ -315,31 +523,98 @@ function Features(ctx: RenderCtx): VNode {
   );
 }
 
+function Features(ctx: RenderCtx, index: number): VNode {
+  switch (ctx.theme.style) {
+    case "minimalist":
+      return FeaturesEditorial(ctx, index);
+    case "glassmorphism":
+    case "modern-dark":
+      return FeaturesBento(ctx, index);
+    case "brutalism":
+      return FeaturesNumbered(ctx, index);
+    default:
+      return FeaturesCards(ctx, index);
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Stats                                                               */
 /* ------------------------------------------------------------------ */
 
-function Stats(ctx: RenderCtx): VNode {
+function Stats(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
+  const { content } = ctx;
+  const style = t.style;
+
+  const cells = content.stats.map((s) => {
+    if (style === "brutalism") {
+      return h(
+        "div",
+        { class: "border-[3px] border-black bg-white p-5 shadow-brutal sm:p-6" },
+        h("dd", { class: "font-display text-4xl leading-none text-black sm:text-5xl" }, s.value),
+        h("dt", { class: "mt-3 text-sm leading-snug text-black/70" }, s.label),
+      );
+    }
+    if (style === "retro") {
+      return h(
+        "div",
+        { class: "rounded-2xl border-2 border-[#2b1b12] bg-[#fffaf0] p-5 text-center shadow-retro-sm sm:p-6" },
+        h("dd", { class: "font-display text-4xl font-bold leading-none sm:text-5xl" }, s.value),
+        h("dt", { class: "mt-2.5 text-sm leading-snug text-[#2b1b12]/70" }, s.label),
+      );
+    }
+    if (style === "glassmorphism") {
+      return h(
+        "div",
+        { class: "glass rounded-2xl p-6 text-center" },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: cx("mt-2 text-sm", t.muted) }, s.label),
+      );
+    }
+    if (style === "corporate") {
+      return h(
+        "div",
+        { class: "border-l-2 border-brand-500 pl-5 text-left" },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: cx("mt-2 text-sm leading-snug", t.muted) }, s.label),
+      );
+    }
+    if (style === "modern-dark") {
+      return h(
+        "div",
+        { class: cx("border-t pt-5 text-left", t.softBorder) },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: cx("mt-2 font-mono text-xs leading-snug", t.muted) }, s.label),
+      );
+    }
+    // minimalist & fallback: oversized editorial numbers
+    return h(
+      "div",
+      { class: "text-left" },
+      h("dd", { class: cx(t.statValue, style === "minimalist" && "font-normal") }, s.value),
+      h("dt", { class: cx("mt-2.5 text-xs uppercase tracking-[0.12em]", t.muted) }, s.label),
+    );
+  });
+
+  const listClass =
+    style === "glassmorphism"
+      ? "mt-12 grid grid-cols-2 gap-4 lg:grid-cols-4"
+      : style === "brutalism" || style === "retro"
+        ? "mt-12 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4"
+        : style === "minimalist"
+          ? "mt-12 grid grid-cols-2 gap-x-8 gap-y-10 border-t border-zinc-900/10 pt-10 lg:grid-cols-4"
+          : style === "corporate"
+            ? "mt-12 grid grid-cols-2 gap-x-8 gap-y-8 lg:grid-cols-4"
+            : "mt-12 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4";
+
   return h(
     "section",
     { id: "stats", class: cx("relative scroll-mt-24", t.sectionLayer, t.section, t.sectionAlt) },
     h(
       "div",
-      { class: "mx-auto max-w-6xl px-5 sm:px-8" },
-      sectionHead(ctx, ctx.content.statsIntro),
-      h(
-        "dl",
-        { class: "mt-14 grid grid-cols-2 gap-x-6 gap-y-10 text-center lg:grid-cols-4" },
-        ctx.content.stats.map((s) =>
-          h(
-            "div",
-            { class: "flex flex-col-reverse gap-2" },
-            h("dt", { class: cx("text-sm", t.muted) }, s.label),
-            h("dd", { class: t.statValue }, s.value),
-          ),
-        ),
-      ),
+      { class: container() },
+      sectionHead(ctx, content.statsIntro, index),
+      h("dl", { class: listClass }, cells),
     ),
   );
 }
@@ -514,24 +789,24 @@ function showcaseCard(ctx: RenderCtx, item: ShowcaseItem, i: number): VNode {
   );
 }
 
-function Showcase(ctx: RenderCtx): VNode {
+function Showcase(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
   const category = ctx.spec.category;
   const gridClass =
     category === "ecommerce" || category === "event"
-      ? "grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+      ? "grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6"
       : category === "saas"
-        ? "grid gap-6 md:grid-cols-3"
-        : "grid gap-6 md:grid-cols-2";
+        ? "grid gap-5 md:grid-cols-3 lg:gap-6"
+        : "grid gap-5 md:grid-cols-2 lg:gap-6";
 
   return h(
     "section",
     { id: "showcase", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
     h(
       "div",
-      { class: "mx-auto max-w-6xl px-5 sm:px-8" },
-      sectionHead(ctx, ctx.content.showcaseIntro),
-      h("div", { class: cx("mt-14", gridClass) }, ctx.content.showcase.map((item, i) => showcaseCard(ctx, item, i))),
+      { class: container() },
+      sectionHead(ctx, ctx.content.showcaseIntro, index),
+      h("div", { class: cx("mt-12", gridClass) }, ctx.content.showcase.map((item, i) => showcaseCard(ctx, item, i))),
     ),
   );
 }
@@ -549,12 +824,12 @@ function popularCardClass(t: Theme): string {
     case "corporate":
       return "relative rounded-2xl border-2 border-brand-600 bg-white p-7 shadow-xl shadow-slate-200";
     case "modern-dark":
-      return "relative rounded-2xl border border-brand-400 bg-white/[0.06] p-7 glow-brand";
+      return "relative rounded-2xl border border-brand-400/70 bg-white/[0.06] p-7";
     case "retro":
       return "relative rounded-3xl border-2 border-[#2b1b12] bg-[#fffaf0] p-7 shadow-retro-lg";
     case "minimalist":
     default:
-      return "relative rounded-2xl border-2 border-brand-500 bg-white p-7 shadow-[0_24px_60px_-30px_rgba(24,24,27,0.4)]";
+      return "relative rounded-2xl border-2 border-brand-500 bg-white p-7 shadow-[0_24px_60px_-30px_rgba(24,24,27,0.3)]";
   }
 }
 
@@ -565,7 +840,7 @@ function ribbonClass(t: Theme): string {
   return cx("whitespace-nowrap", t.badge);
 }
 
-function Pricing(ctx: RenderCtx): VNode {
+function Pricing(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
   const { content } = ctx;
   return h(
@@ -573,11 +848,11 @@ function Pricing(ctx: RenderCtx): VNode {
     { id: "pricing", class: cx("relative scroll-mt-24", t.sectionLayer, t.section, t.sectionAlt) },
     h(
       "div",
-      { class: "mx-auto max-w-6xl px-5 sm:px-8" },
-      sectionHead(ctx, content.pricingIntro),
+      { class: container() },
+      sectionHead(ctx, content.pricingIntro, index),
       h(
         "div",
-        { class: "mt-14 grid items-stretch gap-6 pt-2 lg:grid-cols-3" },
+        { class: "mt-12 grid items-stretch gap-6 pt-2 lg:grid-cols-3" },
         content.plans.map((plan) =>
           h(
             "div",
@@ -614,7 +889,7 @@ function Pricing(ctx: RenderCtx): VNode {
           ),
         ),
       ),
-      h("p", { class: cx("mt-8 text-center text-sm", t.muted) }, content.pricingFootnote),
+      h("p", { class: cx("mt-8 text-sm", t.muted, headAlign(ctx) === "center" ? "text-center" : "text-left") }, content.pricingFootnote),
     ),
   );
 }
@@ -623,20 +898,84 @@ function Pricing(ctx: RenderCtx): VNode {
 /* Testimonials                                                        */
 /* ------------------------------------------------------------------ */
 
-function Testimonials(ctx: RenderCtx): VNode {
+function Testimonials(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
-  const serif = t.style === "minimalist" || t.style === "retro";
+  const { content } = ctx;
+
+  // Editorial quote wall: one pull-quote next to two compact notes.
+  if (t.style === "minimalist") {
+    const [first, ...rest] = content.testimonials;
+    return h(
+      "section",
+      { id: "testimonials", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
+      h(
+        "div",
+        { class: container() },
+        sectionHead(ctx, content.testimonialsIntro, index),
+        h(
+          "div",
+          { class: "mt-12 grid gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:gap-16" },
+          first
+            ? h(
+                "figure",
+                null,
+                h(
+                  "blockquote",
+                  { class: "font-display text-3xl leading-[1.18] tracking-tight text-zinc-900 sm:text-4xl" },
+                  `“${fill(first.quote, ctx.brand)}”`,
+                ),
+                h(
+                  "figcaption",
+                  { class: "mt-8 flex items-center gap-3" },
+                  h("span", { class: t.avatar }, first.initials),
+                  h(
+                    "div",
+                    { class: "min-w-0" },
+                    h("p", { class: "text-sm font-semibold" }, first.name),
+                    h("p", { class: cx("text-xs", t.muted) }, first.role),
+                  ),
+                ),
+              )
+            : null,
+          h(
+            "div",
+            { class: cx("flex flex-col border-t", t.softBorder) },
+            rest.map((tm, i) =>
+              h(
+                "figure",
+                { class: cx("flex flex-1 flex-col justify-center py-7", i > 0 && "border-t", t.softBorder) },
+                h("blockquote", { class: "text-[15px] leading-relaxed text-zinc-700" }, `“${fill(tm.quote, ctx.brand)}”`),
+                h(
+                  "figcaption",
+                  { class: "mt-5 flex items-center gap-3" },
+                  h("span", { class: "flex h-9 w-9 items-center justify-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-700" }, tm.initials),
+                  h(
+                    "div",
+                    { class: "min-w-0" },
+                    h("p", { class: "text-sm font-semibold" }, tm.name),
+                    h("p", { class: cx("text-xs", t.muted) }, tm.role),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  const serif = t.style === "retro";
   return h(
     "section",
     { id: "testimonials", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
     h(
       "div",
-      { class: "mx-auto max-w-6xl px-5 sm:px-8" },
-      sectionHead(ctx, ctx.content.testimonialsIntro),
+      { class: container() },
+      sectionHead(ctx, content.testimonialsIntro, index),
       h(
         "div",
-        { class: "mt-14 grid gap-6 md:grid-cols-3" },
-        ctx.content.testimonials.map((tm) =>
+        { class: "mt-12 grid gap-5 md:grid-cols-3 lg:gap-6" },
+        content.testimonials.map((tm) =>
           h(
             "figure",
             { class: cx(t.card, t.cardHover, "flex flex-col") },
@@ -672,32 +1011,45 @@ function Testimonials(ctx: RenderCtx): VNode {
 /* FAQ                                                                 */
 /* ------------------------------------------------------------------ */
 
-function Faq(ctx: RenderCtx): VNode {
+function Faq(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
+  const split = headAlign(ctx) === "left";
+
+  const items = ctx.content.faqs.map((f, i) =>
+    h(
+      "details",
+      { class: cx("group py-5", t.faqItem), open: i === 0 ? true : undefined },
+      h(
+        "summary",
+        { class: "flex cursor-pointer items-center justify-between gap-4" },
+        h("span", { class: "text-left font-display text-lg font-semibold leading-snug" }, f.q),
+        icon("chevron-down", cx("h-5 w-5 shrink-0 transition-transform group-open:rotate-180", t.muted)),
+      ),
+      h("p", { class: cx("mt-3 pr-8 text-sm leading-relaxed sm:text-[15px]", t.muted) }, f.a),
+    ),
+  );
+
+  if (split) {
+    return h(
+      "section",
+      { id: "faq", class: cx("relative scroll-mt-24", t.sectionLayer, t.section, t.sectionAlt) },
+      h(
+        "div",
+        { class: container("grid gap-8 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16") },
+        h("div", { class: "lg:sticky lg:top-28 lg:self-start" }, sectionHead(ctx, ctx.content.faqIntro, index)),
+        h("div", { class: cx("border-t", t.softBorder) }, items),
+      ),
+    );
+  }
+
   return h(
     "section",
     { id: "faq", class: cx("relative scroll-mt-24", t.sectionLayer, t.section, t.sectionAlt) },
     h(
       "div",
-      { class: "mx-auto max-w-6xl px-5 sm:px-8" },
-      sectionHead(ctx, ctx.content.faqIntro),
-      h(
-        "div",
-        { class: cx("mx-auto mt-12 max-w-3xl border-t", t.softBorder) },
-        ctx.content.faqs.map((f, i) =>
-          h(
-            "details",
-            { class: cx("group py-5", t.faqItem), open: i === 0 ? true : undefined },
-            h(
-              "summary",
-              { class: "flex cursor-pointer items-center justify-between gap-4" },
-              h("span", { class: "text-left font-display text-lg font-semibold leading-snug" }, f.q),
-              icon("chevron-down", cx("h-5 w-5 shrink-0 transition-transform group-open:rotate-180", t.muted)),
-            ),
-            h("p", { class: cx("mt-3 pr-8 text-sm leading-relaxed sm:text-[15px]", t.muted) }, f.a),
-          ),
-        ),
-      ),
+      { class: container() },
+      sectionHead(ctx, ctx.content.faqIntro, index),
+      h("div", { class: cx("mx-auto mt-12 max-w-3xl border-t", t.softBorder) }, items),
     ),
   );
 }
@@ -720,9 +1072,7 @@ function ctaStyle(t: Theme): CtaStyle {
     case "minimalist":
       return {
         panel: "relative overflow-hidden rounded-[2.5rem] bg-zinc-900 px-6 py-16 text-center sm:px-16 sm:py-20",
-        deco: h("div", {
-          class: `pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full blur-3xl bg-[radial-gradient(circle,${rgbaCompact(t.primary, 0.55)},transparent_65%)]`,
-        }),
+        deco: null,
         heading: "font-display text-4xl leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl",
         highlight: "italic text-brand-300",
         sub: "text-base leading-relaxed text-zinc-300 sm:text-lg",
@@ -756,7 +1106,7 @@ function ctaStyle(t: Theme): CtaStyle {
     case "corporate":
       return {
         panel: "relative overflow-hidden rounded-3xl border border-brand-100 bg-brand-50 px-6 py-16 text-center sm:px-16 sm:py-20",
-        deco: h("div", { class: "bg-grid pointer-events-none absolute inset-0 opacity-50" }),
+        deco: h("div", { class: "bg-grid pointer-events-none absolute inset-0 opacity-30" }),
         heading: "font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl",
         highlight: "text-brand-600",
         sub: "text-base leading-relaxed text-slate-600 sm:text-lg",
@@ -838,7 +1188,7 @@ function Cta(ctx: RenderCtx): VNode {
     { id: "contact", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
     h(
       "div",
-      { class: "mx-auto max-w-6xl px-5 sm:px-8" },
+      { class: container() },
       h(
         "div",
         { class: s.panel },
@@ -871,15 +1221,17 @@ function footerHref(ctx: RenderCtx, label: string): string {
   return "#top";
 }
 
-function Footer(ctx: RenderCtx): VNode {
+function Footer(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
   const { content, brand } = ctx;
+  const showWordmark = ["minimalist", "brutalism", "modern-dark", "retro", "glassmorphism"].includes(t.style);
+
   return h(
     "footer",
     { class: cx("relative", t.sectionLayer, t.footer) },
     h(
       "div",
-      { class: "mx-auto max-w-6xl px-5 py-14 sm:px-8" },
+      { class: container("py-14") },
       h(
         "div",
         { class: "grid gap-10 md:grid-cols-[1.2fr_2fr]" },
@@ -908,24 +1260,39 @@ function Footer(ctx: RenderCtx): VNode {
           ),
         ),
       ),
+      showWordmark
+        ? h(
+            "p",
+            {
+              "aria-hidden": "true",
+              class: cx(
+                "pointer-events-none mt-12 select-none overflow-hidden whitespace-nowrap font-display font-bold leading-[0.85] tracking-tight opacity-[0.07]",
+                t.style === "brutalism" && "uppercase",
+                t.style === "minimalist" && "font-normal italic",
+                t.style === "glassmorphism" && "opacity-[0.08]",
+              ),
+            },
+            brand,
+          )
+        : null,
       h(
         "div",
         {
           class: cx(
-            "mt-12 flex flex-col items-start justify-between gap-3 border-t pt-6 text-xs sm:flex-row sm:items-center",
+            "mt-10 flex flex-col items-start justify-between gap-3 border-t pt-6 text-xs sm:flex-row sm:items-center",
             t.softBorder,
             t.muted,
           ),
         },
         h("p", null, `© 2027 ${brand}. Hak cipta dilindungi.`),
-        h("p", null, "Dibuat dengan DevInspo UI"),
+        h("p", null, `Halaman ${pad2(index)} · Dibuat dengan DevInspo UI`),
       ),
     ),
   );
 }
 
 export function renderSections(ctx: RenderCtx): VNode[] {
-  const map: Record<SectionId, (ctx: RenderCtx) => VNode> = {
+  const map: Record<SectionId, (ctx: RenderCtx, index: number) => VNode> = {
     navbar: Navbar,
     hero: Hero,
     logos: Logos,
@@ -938,5 +1305,5 @@ export function renderSections(ctx: RenderCtx): VNode[] {
     cta: Cta,
     footer: Footer,
   };
-  return ctx.spec.sections.map((s) => map[s](ctx));
+  return ctx.spec.sections.map((s, i) => map[s](ctx, i + 1));
 }

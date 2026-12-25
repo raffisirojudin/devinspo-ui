@@ -8,6 +8,15 @@ function radial(theme: Theme, alpha: number): string {
   return `bg-[radial-gradient(circle,${rgbaCompact(theme.primary, alpha)},transparent_65%)]`;
 }
 
+/** Soft glow is only used on dark themes; light styles stay crisp. */
+function visualGlow(ctx: RenderCtx, alpha = 0.28): VNode | null {
+  const t = ctx.theme;
+  if (t.style === "glassmorphism" || t.style === "modern-dark") {
+    return h("div", { class: cx("pointer-events-none absolute -inset-10 blur-3xl", radial(t, alpha)) });
+  }
+  return null;
+}
+
 function frameClass(t: Theme): string {
   switch (t.style) {
     case "glassmorphism":
@@ -52,7 +61,7 @@ function saasVisual(ctx: RenderCtx): VNode {
   return h(
     "div",
     { class: "relative mx-auto w-full max-w-lg" },
-    h("div", { class: cx("pointer-events-none absolute -inset-10 blur-3xl", radial(t, 0.32)) }),
+    visualGlow(ctx, 0.26),
     h(
       "div",
       { class: frameClass(t) },
@@ -163,24 +172,6 @@ function saasVisual(ctx: RenderCtx): VNode {
         ),
       ),
     ),
-    // floating badges
-    h(
-      "div",
-      { class: cx("absolute -bottom-5 left-4 flex items-center gap-3 sm:-left-5", t.panel) },
-      icon("trending-up", cx("h-5 w-5 shrink-0", t.check)),
-      h(
-        "div",
-        null,
-        h("p", { class: "font-display text-base font-bold leading-none" }, "40%"),
-        h("p", { class: cx("mt-1 text-[11px]", t.muted) }, "lebih hemat waktu"),
-      ),
-    ),
-    h(
-      "div",
-      { class: cx("absolute -right-2 top-16 hidden items-center gap-2 sm:flex sm:-right-5", t.panel) },
-      h("span", { class: "h-2 w-2 rounded-full bg-emerald-500" }),
-      h("span", { class: "text-xs font-semibold" }, "Uptime 98%"),
-    ),
   );
 }
 
@@ -211,7 +202,7 @@ function portfolioVisual(ctx: RenderCtx): VNode {
   return h(
     "div",
     { class: "relative mx-auto w-full max-w-sm" },
-    h("div", { class: cx("pointer-events-none absolute -inset-8 blur-3xl", radial(t, 0.34)) }),
+    visualGlow(ctx, 0.24),
     h(
       "div",
       { class: frame },
@@ -257,19 +248,19 @@ function portfolioVisual(ctx: RenderCtx): VNode {
     ),
     h(
       "div",
-      { class: cx("absolute -left-3 top-10 flex flex-col gap-0.5 sm:-left-8", t.panel) },
-      h("p", { class: "font-display text-2xl font-bold leading-none" }, "8+"),
-      h("p", { class: cx("text-[11px]", t.muted) }, "tahun pengalaman"),
-    ),
-    h(
-      "div",
-      { class: cx("absolute -bottom-6 -right-2 sm:-right-6", t.panel) },
+      { class: cx("mt-7 flex items-center justify-between gap-4 border-t pt-5", t.softBorder) },
       h(
         "div",
-        { class: "flex items-center gap-1" },
-        [0, 1, 2, 3, 4].map(() => icon("star", cx("h-3.5 w-3.5 fill-current", t.star))),
+        null,
+        h("p", { class: "font-display text-2xl font-bold leading-none" }, "8+"),
+        h("p", { class: cx("mt-1.5 text-xs", t.muted) }, "tahun pengalaman"),
       ),
-      h("p", { class: "mt-1.5 text-xs font-semibold" }, "4,9/5 rating klien"),
+      h(
+        "div",
+        null,
+        h("div", { class: "flex items-center gap-1" }, [0, 1, 2, 3, 4].map(() => icon("star", cx("h-3.5 w-3.5 fill-current", t.star)))),
+        h("p", { class: cx("mt-1.5 text-xs", t.muted) }, "4,9/5 rating klien"),
+      ),
     ),
   );
 }
@@ -309,7 +300,7 @@ function ecommerceVisual(ctx: RenderCtx): VNode {
   return h(
     "div",
     { class: "relative mx-auto w-full max-w-md sm:max-w-lg" },
-    h("div", { class: cx("pointer-events-none absolute -inset-8 blur-3xl", radial(t, 0.28)) }),
+    visualGlow(ctx, 0.22),
     h(
       "div",
       { class: "relative grid grid-cols-2 gap-4 sm:gap-5" },
@@ -336,23 +327,24 @@ function ecommerceVisual(ctx: RenderCtx): VNode {
         productTile(lookC, "heart", "Favorit", "Tumbler Bambu 450ml", "Rp165.000", "aspect-[4/3]"),
       ),
     ),
-    h(
-      "div",
-      {
-        class: cx(
-          "absolute -bottom-5 left-1/2 flex h-20 w-20 -translate-x-1/2 -rotate-6 flex-col items-center justify-center rounded-full bg-accent shadow-xl",
-          t.onAccent,
-        ),
-      },
-      h("span", { class: "font-display text-xl font-bold leading-none" }, "20%"),
-      h("span", { class: "mt-0.5 text-[10px] font-bold uppercase tracking-wider" }, "Hemat"),
-    ),
+    t.style === "retro" || t.style === "brutalism"
+      ? h(
+          "div",
+          {
+            class: cx(
+              "absolute -bottom-5 -left-4 flex h-20 w-20 -rotate-6 flex-col items-center justify-center rounded-full bg-accent shadow-xl sm:-left-6",
+              t.onAccent,
+            ),
+          },
+          h("span", { class: "font-display text-xl font-bold leading-none" }, "20%"),
+          h("span", { class: "mt-0.5 text-[10px] font-bold uppercase tracking-wider" }, "Hemat"),
+        )
+      : null,
   );
 }
 
 function agencyVisual(ctx: RenderCtx): VNode {
   const t = ctx.theme;
-  const track = t.dark ? "bg-white/10" : "bg-black/10";
 
   const caseCard = (
     tag: string,
@@ -360,51 +352,36 @@ function agencyVisual(ctx: RenderCtx): VNode {
     desc: string,
     stat: string,
     statLabel: string,
-    width: string,
-    progress: string,
+    offset: string,
   ): VNode =>
     h(
       "div",
-      { class: cx(t.card, "relative", width) },
-      h("span", { class: t.tag }, tag),
-      h("h3", { class: "mt-4 font-display text-2xl font-bold leading-tight" }, title),
+      { class: cx(t.card, "relative", offset) },
+      h(
+        "div",
+        { class: "flex items-start justify-between gap-3" },
+        h("span", { class: t.tag }, tag),
+        h("span", { class: cx("shrink-0", t.check) }, icon("arrow-up-right", "h-5 w-5")),
+      ),
+      h("h3", { class: "mt-5 font-display text-2xl font-bold leading-tight" }, title),
       h("p", { class: cx("mt-1.5 text-sm", t.muted) }, desc),
       h(
         "div",
-        { class: "mt-5 flex items-end justify-between gap-3" },
-        h(
-          "div",
-          null,
-          h("p", { class: cx("font-display text-3xl font-bold leading-none", t.check) }, stat),
-          h("p", { class: cx("mt-1.5 text-xs", t.muted) }, statLabel),
-        ),
-        icon("trending-up", cx("h-5 w-5 shrink-0", t.check)),
-      ),
-      h(
-        "div",
-        { class: cx("mt-4 h-2 w-full overflow-hidden rounded-full", track) },
-        h("div", { class: cx("h-full rounded-full bg-gradient-to-r from-brand-500 to-accent", progress) }),
+        { class: cx("mt-6 border-t pt-4", t.softBorder) },
+        h("p", { class: cx("font-display text-3xl font-bold leading-none", t.check) }, stat),
+        h("p", { class: cx("mt-2 text-xs", t.muted) }, statLabel),
       ),
     );
 
   return h(
     "div",
     { class: "relative mx-auto w-full max-w-md" },
-    h("div", { class: cx("pointer-events-none absolute -inset-8 blur-3xl", radial(t, 0.28)) }),
-    h("div", { class: "absolute -right-2 top-4 hidden h-24 w-24 rotate-12 rounded-3xl bg-accent opacity-80 sm:block" }),
-    h("div", { class: "relative" }, caseCard("Brand Identity", "Kopi Kala", "Rebranding & situs pemesanan", "+182%", "engagement dalam 3 bulan", "ml-auto w-[90%]", "w-[82%]")),
-    h("div", { class: "relative -mt-2" }, caseCard("Web Experience", "Northwind", "Situs B2B & pusat sumber daya", "2,4×", "leads masuk berkualitas", "w-[84%]", "w-[64%]")),
-    h(
-      "div",
-      { class: cx("absolute -bottom-6 right-2 flex items-center gap-2.5 sm:-right-4", t.panel) },
-      icon("award", cx("h-5 w-5 shrink-0", t.check)),
-      h(
-        "div",
-        null,
-        h("p", { class: "text-xs font-bold leading-none" }, "94% klien kembali"),
-        h("p", { class: cx("mt-1 text-[10px]", t.muted) }, "bekerja sama lagi"),
-      ),
-    ),
+    visualGlow(ctx, 0.2),
+    t.style === "brutalism" || t.style === "retro"
+      ? h("div", { class: "absolute -right-2 top-4 hidden h-24 w-24 rotate-12 rounded-3xl bg-accent opacity-80 sm:block" })
+      : null,
+    h("div", { class: "relative" }, caseCard("Brand Identity", "Kopi Kala", "Rebranding & situs pemesanan", "+182%", "engagement dalam 3 bulan", "ml-auto w-[90%]")),
+    h("div", { class: "relative -mt-2" }, caseCard("Web Experience", "Northwind", "Situs B2B & pusat sumber daya", "2,4×", "leads masuk berkualitas", "w-[84%]")),
   );
 }
 
@@ -498,15 +475,5 @@ export function heroDeco(ctx: RenderCtx): VNode | null {
       h("div", { class: "retro-dots absolute -left-10 bottom-0 h-56 w-56 rounded-full opacity-60" }),
     );
   }
-  if (t.style === "glassmorphism" || t.style === "modern-dark") return null;
-  return h(
-    "div",
-    { class: "pointer-events-none absolute inset-0 overflow-hidden" },
-    h("div", {
-      class: cx(
-        "absolute -right-24 -top-24 h-[30rem] w-[30rem] rounded-full blur-2xl",
-        radial(t, t.style === "corporate" ? 0.16 : 0.12),
-      ),
-    }),
-  );
+  return null;
 }

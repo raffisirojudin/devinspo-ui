@@ -89,6 +89,9 @@ export interface Theme {
   bgSoft: string;
   star: string;
   check: string;
+  rule: string;
+  label: string;
+  num: string;
   backdrop: VNode[];
   radiusClass: string;
 }
@@ -226,7 +229,7 @@ summary::-webkit-details-marker { display: none; }
     "modern-dark": `${darkGridCss}
 .glow-brand { box-shadow: 0 0 46px -10px ${glow}; }
 .text-gradient { background: linear-gradient(90deg, ${shades[300]}, ${accent}); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.beam { background: radial-gradient(ellipse 65% 50% at 50% -5%, ${rgba(primary, 0.32)} 0%, transparent 70%); }
+.beam { background: radial-gradient(ellipse 65% 42% at 50% -5%, ${rgba(primary, 0.18)} 0%, transparent 70%); }
 .beam-accent { background: radial-gradient(circle, ${rgba(accent, 0.16)} 0%, transparent 65%); }
 .glass { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }`,
     retro: `.shadow-retro { box-shadow: 6px 6px 0 0 #2b1b12; }
@@ -283,6 +286,9 @@ summary::-webkit-details-marker { display: none; }
     | "bgSoft"
     | "star"
     | "check"
+    | "rule"
+    | "label"
+    | "num"
     | "backdrop";
 
   const base: Omit<Theme, StyleTokens> = {
@@ -342,6 +348,9 @@ summary::-webkit-details-marker { display: none; }
     | "bgSoft"
     | "star"
     | "check"
+    | "rule"
+    | "label"
+    | "num"
     | "backdrop"
   >;
 
@@ -388,6 +397,9 @@ summary::-webkit-details-marker { display: none; }
         bgSoft: "bg-zinc-100",
         star: "text-amber-500",
         check: "text-brand-600",
+        rule: "bg-zinc-900/10",
+        label: "text-[11px] font-medium uppercase tracking-[0.2em] text-zinc-500",
+        num: "font-display text-3xl leading-none tracking-tight text-zinc-300",
         backdrop: [],
       };
       break;
@@ -434,6 +446,9 @@ summary::-webkit-details-marker { display: none; }
         bgSoft: "bg-white/[0.08]",
         star: "text-amber-400",
         check: "text-brand-300",
+        rule: "bg-white/10",
+        label: "font-mono text-[11px] uppercase tracking-[0.2em] text-white/50",
+        num: "font-display text-4xl font-bold leading-none text-white/10",
         backdrop: [
           h(
             "div",
@@ -488,6 +503,9 @@ summary::-webkit-details-marker { display: none; }
         bgSoft: "bg-brand-50",
         star: "text-black",
         check: "text-black",
+        rule: "bg-black",
+        label: "font-display text-[11px] font-bold uppercase tracking-[0.18em] text-black",
+        num: "font-display text-4xl leading-none text-black/15",
         backdrop: [],
       };
       break;
@@ -534,6 +552,9 @@ summary::-webkit-details-marker { display: none; }
         bgSoft: "bg-slate-100",
         star: "text-amber-500",
         check: "text-brand-600",
+        rule: "bg-slate-200",
+        label: "text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500",
+        num: "font-display text-4xl font-extrabold leading-none text-slate-200",
         backdrop: [],
       };
       break;
@@ -546,8 +567,7 @@ summary::-webkit-details-marker { display: none; }
         nav: "sticky top-0 z-50 border-b border-white/10 bg-[#08080c]/80 backdrop-blur-xl",
         navInner: "mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8",
         navLink: "text-sm font-medium text-white/65 transition hover:text-white",
-        logoMark:
-          "flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 text-xs font-bold text-white glow-brand",
+        logoMark: `flex h-8 w-8 items-center justify-center rounded-lg bg-brand-500 text-xs font-bold ${onBrand}`,
         logoText: "font-display text-lg font-bold tracking-tight text-white",
         eyebrow: "inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium tracking-wide text-brand-300",
         h2: "font-display text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl",
@@ -559,7 +579,7 @@ summary::-webkit-details-marker { display: none; }
         cardHover: "transition duration-300 hover:-translate-y-1 hover:border-brand-400 hover:bg-white/[0.05]",
         tile: "rounded-2xl border border-white/10 bg-white/[0.03] overflow-hidden",
         panel: "rounded-2xl border border-white/10 bg-[#101018] p-4 shadow-2xl shadow-black/50",
-        btnPrimary: `inline-flex items-center justify-center gap-2 rounded-full bg-brand-500 px-6 py-3 text-sm font-semibold glow-brand transition hover:brightness-110 ${onBrand}`,
+        btnPrimary: `inline-flex items-center justify-center gap-2 rounded-full bg-brand-500 px-6 py-3 text-sm font-semibold transition hover:bg-brand-400 ${onBrand}`,
         btnSecondary:
           "inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10",
         chip: "inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/75",
@@ -567,7 +587,7 @@ summary::-webkit-details-marker { display: none; }
         sectionAlt: "border-y border-white/5 bg-white/[0.02]",
         softBorder: "border-white/10",
         hoverBg: "hover:bg-white/5",
-        highlight: "bg-gradient-to-r from-brand-300 to-accent bg-clip-text text-transparent",
+        highlight: "text-accent",
         badge: `inline-flex items-center gap-1 rounded-full bg-brand-500 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider ${onBrand}`,
         statValue: "font-display text-4xl font-bold tracking-tight sm:text-5xl",
         faqItem: "border-b border-white/10",
@@ -580,13 +600,15 @@ summary::-webkit-details-marker { display: none; }
         bgSoft: "bg-white/5",
         star: "text-amber-400",
         check: "text-brand-300",
+        rule: "bg-white/10",
+        label: "font-mono text-[11px] uppercase tracking-[0.2em] text-white/45",
+        num: "font-display text-4xl font-bold leading-none text-white/10",
         backdrop: [
           h(
             "div",
             { class: "pointer-events-none fixed inset-0 z-0 overflow-hidden" },
             h("div", { class: "beam absolute inset-0" }),
             h("div", { class: "bg-grid absolute inset-0" }),
-            h("div", { class: "beam-accent absolute -right-40 top-1/3 h-[36rem] w-[36rem] rounded-full blur-[120px]" }),
           ),
         ],
       };
@@ -634,6 +656,9 @@ summary::-webkit-details-marker { display: none; }
         bgSoft: "bg-[#f6ecd9]",
         star: "text-brand-600",
         check: "text-brand-600",
+        rule: "bg-[#2b1b12]",
+        label: "font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#2b1b12]/70",
+        num: "font-display text-4xl leading-none text-[#2b1b12]/15",
         backdrop: [],
       };
       break;

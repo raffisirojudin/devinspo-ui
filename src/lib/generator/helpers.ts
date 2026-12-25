@@ -2,7 +2,7 @@ import type { CategoryId, DesignSpec, SectionId } from "../types";
 import { bestTextOn, mix } from "../colors";
 import { CATEGORY_DEFAULTS, CONTENT, fill, type CategoryContent } from "./content";
 import { buildTheme, type Theme } from "./theme";
-import { h, type Child, type VNode } from "./vnode";
+import { h, type Child } from "./vnode";
 
 export interface RenderCtx {
   spec: DesignSpec;
@@ -45,7 +45,14 @@ export function richText(ctx: RenderCtx, text: string, highlightOverride?: strin
     const part = parts[i];
     if (!part) continue;
     if (i % 2 === 1) {
-      out.push(h("span", { class: highlightOverride ?? ctx.theme.highlight }, part));
+      // Keep trailing punctuation inside the highlight so it never wraps alone onto a new line.
+      let text = part;
+      const next = parts[i + 1];
+      if (next && /^[.,!?;:]+$/.test(next)) {
+        text += next;
+        i += 1;
+      }
+      out.push(h("span", { class: highlightOverride ?? ctx.theme.highlight }, text));
     } else {
       out.push(part);
     }
@@ -107,7 +114,3 @@ export const NAV_CTA_LABEL: Record<CategoryId, string> = {
   agency: "Mulai proyek",
   event: "Beli tiket",
 };
-
-export function smoothScroll(): VNode {
-  return h("span", { class: "hidden" });
-}
