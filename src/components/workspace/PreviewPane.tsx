@@ -4,6 +4,7 @@ import { useState, type ComponentType } from "react";
 import { ArrowLeft, LoaderCircle, Monitor, Smartphone, Tablet, WandSparkles } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { formatBytes } from "@/lib/format";
+import { injectPreviewGuards } from "@/lib/generator/script";
 import { useWorkspace } from "@/lib/store";
 import type { DeviceId } from "@/lib/types";
 import { StyleSwatch } from "./StyleSwatch";
@@ -320,7 +321,7 @@ export default function PreviewPane() {
               <iframe
                 key={current.id}
                 title={`Pratinjau ${title}`}
-                srcDoc={current.html}
+                srcDoc={injectPreviewGuards(current.html)}
                 sandbox="allow-scripts"
                 loading="eager"
                 onLoad={() => setLoadedId(current.id)}

@@ -1,6 +1,7 @@
 import type { CategoryId, DesignSpec } from "../types";
 import { fill } from "./content";
 import { createCtx, type RenderCtx } from "./helpers";
+import { ANCHOR_GUARD_SCRIPT } from "./script";
 import { renderSections } from "./sections";
 import { cx, escapeHtml, renderHtmlMany, renderJsx } from "./vnode";
 
@@ -90,6 +91,7 @@ export function generateHtml(spec: DesignSpec): string {
     "</head>",
     `<body class="${cx(t.page, t.radiusClass)}">`,
     renderHtmlMany(nodes, 1),
+    ANCHOR_GUARD_SCRIPT,
     "</body>",
     "</html>",
     "",
