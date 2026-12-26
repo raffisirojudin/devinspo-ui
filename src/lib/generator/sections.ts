@@ -199,10 +199,15 @@ function Navbar(ctx: RenderCtx): VNode {
 /* Hero                                                                */
 /* ------------------------------------------------------------------ */
 
+type HeroLayout = "split" | "reverse" | "centered" | "stacked";
+
 function Hero(ctx: RenderCtx): VNode {
   const t = ctx.theme;
   const { content, spec, brand } = ctx;
-  const centered = spec.category === "event" || (t.style === "glassmorphism" && spec.category === "saas");
+  const forcedCentered = spec.category === "event" || (t.style === "glassmorphism" && spec.category === "saas");
+  const roll = ctx.variant(4, "hero");
+  const layout: HeroLayout = forcedCentered ? "centered" : roll === 0 ? "reverse" : roll === 3 ? "stacked" : "split";
+  const centered = layout === "centered";
   const headline = spec.headline?.trim() ? spec.headline : ctx.pick(content.headlines, 7);
   const eyebrow = ctx.pick(content.heroEyebrows, 3);
   const sub = ctx.pick(content.subs, 5);
@@ -218,7 +223,13 @@ function Hero(ctx: RenderCtx): VNode {
 
   const copy = h(
     "div",
-    { class: cx("relative min-w-0", centered && "mx-auto max-w-3xl text-center") },
+    {
+      class: cx(
+        "relative min-w-0",
+        centered && "mx-auto max-w-3xl text-center",
+        layout === "reverse" && "lg:order-2",
+      ),
+    },
     eyebrowNode,
     h(
       "h1",
@@ -246,26 +257,42 @@ function Hero(ctx: RenderCtx): VNode {
 
   const visual = h(
     "div",
-    { class: cx("relative min-w-0", centered && (spec.category === "event" ? "mx-auto mt-2 w-full" : "mx-auto mt-14 w-full max-w-3xl sm:mt-16")) },
+    {
+      class: cx(
+        "relative min-w-0",
+        layout === "reverse" && "lg:order-1",
+        centered &&
+          (spec.category === "event" ? "mx-auto mt-2 w-full" : "mx-auto mt-14 w-full max-w-3xl sm:mt-16"),
+        layout === "stacked" && "mx-auto mt-14 w-full max-w-4xl sm:mt-16",
+      ),
+    },
     heroVisual(ctx),
   );
+
+  let inner: VNode;
+  if (centered || layout === "stacked") {
+    inner = h("div", { class: container("relative") }, copy, visual);
+  } else if (layout === "reverse") {
+    inner = h(
+      "div",
+      { class: container("relative grid items-center gap-14 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12") },
+      copy,
+      visual,
+    );
+  } else {
+    inner = h(
+      "div",
+      { class: container("relative grid items-center gap-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12") },
+      copy,
+      visual,
+    );
+  }
 
   return h(
     "section",
     { id: "top", class: cx("relative scroll-mt-24 overflow-hidden", t.sectionLayer, t.heroPadding) },
     heroDeco(ctx),
-    centered
-      ? h("div", { class: container("relative") }, copy, visual)
-      : h(
-          "div",
-          {
-            class: container(
-              "relative grid items-center gap-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12",
-            ),
-          },
-          copy,
-          visual,
-        ),
+    inner,
   );
 }
 
@@ -308,6 +335,43 @@ function Logos(ctx: RenderCtx): VNode {
   }
 
   const chipStyle = ["portfolio", "agency", "event"].includes(spec.category);
+
+  // Running marquee strip for one of the three logo treatments.
+  if (!chipStyle && content.logos.length >= 3 && ctx.variant(3, "logos") === 2) {
+    const names = content.logos;
+    const row = (hidden: boolean) =>
+      h(
+        "div",
+        { class: "flex shrink-0 items-center gap-10 pr-10 sm:gap-14 sm:pr-14", ...(hidden ? { "aria-hidden": "true" } : {}) },
+        names.map((name) =>
+          h(
+            "span",
+            { class: "flex items-center gap-10 whitespace-nowrap font-display text-lg font-semibold tracking-tight opacity-50 sm:gap-14 sm:text-xl" },
+            name,
+            icon("sparkles", "h-3.5 w-3.5"),
+          ),
+        ),
+      );
+    return h(
+      "section",
+      { id: "trusted", class: cx("relative scroll-mt-24 overflow-hidden py-10 sm:py-12", t.sectionLayer) },
+      h(
+        "div",
+        { class: container() },
+        h(
+          "p",
+          { class: cx("text-center text-xs font-semibold uppercase tracking-[0.18em]", t.muted) },
+          fill(content.logosTitle, ctx.brand),
+        ),
+      ),
+      h(
+        "div",
+        { class: "marquee-wrap relative mt-6 overflow-hidden" },
+        h("div", { class: "flex w-max animate-marquee items-center" }, row(false), row(true)),
+      ),
+    );
+  }
+
   const logoNodes = content.logos.map((name) =>
     chipStyle
       ? h("span", { class: cx(t.chip, "font-semibold") }, name)
@@ -526,7 +590,8 @@ function FeaturesCards(ctx: RenderCtx, index: number): VNode {
 }
 
 function Features(ctx: RenderCtx, index: number): VNode {
-  switch (ctx.theme.style) {
+  const style = ctx.theme.style;
+  switch (style) {
     case "minimalist":
       return FeaturesEditorial(ctx, index);
     case "glassmorphism":
@@ -534,8 +599,14 @@ function Features(ctx: RenderCtx, index: number): VNode {
       return FeaturesBento(ctx, index);
     case "brutalism":
       return FeaturesNumbered(ctx, index);
-    default:
+    case "corporate": {
+      const variant = ctx.variant(3, "features");
+      if (variant === 1) return FeaturesNumbered(ctx, index);
+      if (variant === 2) return FeaturesEditorial(ctx, index);
       return FeaturesCards(ctx, index);
+    }
+    default:
+      return ctx.variant(3, "features") === 1 ? FeaturesNumbered(ctx, index) : FeaturesCards(ctx, index);
   }
 }
 
@@ -866,9 +937,68 @@ function showcaseCard(ctx: RenderCtx, item: ShowcaseItem, i: number): VNode {
   );
 }
 
+function ShowcaseRows(ctx: RenderCtx, index: number): VNode {
+  const t = ctx.theme;
+  const { content } = ctx;
+  return h(
+    "section",
+    { id: "showcase", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
+    h(
+      "div",
+      { class: container() },
+      sectionHead(ctx, content.showcaseIntro, index),
+      h(
+        "div",
+        { class: cx("mt-12 border-t", t.softBorder) },
+        content.showcase.map((item, i) =>
+          h(
+            "article",
+            {
+              class: cx(
+                "grid gap-4 border-b py-7 sm:grid-cols-[3.5rem_1fr_auto] sm:items-start sm:gap-8 sm:py-8",
+                t.softBorder,
+              ),
+            },
+            h("span", { class: cx("hidden select-none pt-1 leading-none sm:block", t.num) }, pad2(i + 1)),
+            h(
+              "div",
+              { class: "min-w-0" },
+              h("div", { class: "flex items-center gap-3 sm:hidden" },
+                h("span", { class: cx("select-none leading-none", t.num) }, pad2(i + 1)),
+                h("span", { class: t.tag }, item.tag),
+              ),
+              h("h3", { class: "font-display text-2xl leading-tight tracking-tight sm:text-3xl" }, item.title),
+              item.desc
+                ? h("p", { class: cx("mt-2.5 max-w-2xl text-sm leading-relaxed sm:text-[15px]", t.muted) }, item.desc)
+                : null,
+            ),
+            h(
+              "div",
+              { class: "flex items-center justify-between gap-4 sm:flex-col sm:items-end sm:justify-start sm:gap-2.5" },
+              item.highlight
+                ? h("span", { class: cx("font-display text-2xl font-bold leading-none", t.check) }, item.highlight)
+                : null,
+              h(
+                "div",
+                { class: "flex items-center gap-3" },
+                item.meta ? h("span", { class: cx("font-mono text-xs", t.muted) }, item.meta) : null,
+                h("span", { class: cx("hidden sm:inline-flex", t.tag) }, item.tag),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 function Showcase(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
   const category = ctx.spec.category;
+
+  // Editorial index rows for content that reads well as a list; ecommerce stays a product grid.
+  if (category !== "ecommerce" && ctx.variant(3, "showcase") === 0) return ShowcaseRows(ctx, index);
+
   const gridClass =
     category === "ecommerce" || category === "event"
       ? "grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6"
@@ -1005,9 +1135,84 @@ function ribbonClass(t: Theme): string {
   return cx("whitespace-nowrap", t.badge);
 }
 
+function PricingStacked(ctx: RenderCtx, index: number): VNode {
+  const t = ctx.theme;
+  const { content } = ctx;
+  return h(
+    "section",
+    { id: "pricing", class: cx("relative scroll-mt-24", t.sectionLayer, t.section, t.sectionAlt) },
+    h(
+      "div",
+      { class: container() },
+      sectionHead(ctx, content.pricingIntro, index),
+      h(
+        "div",
+        { class: "mt-12 flex flex-col gap-5" },
+        content.plans.map((plan) =>
+          h(
+            "div",
+            {
+              class: cx(
+                "relative flex flex-col gap-6 lg:grid lg:grid-cols-[1.05fr_0.7fr_1.2fr_auto] lg:items-center lg:gap-8",
+                plan.popular ? popularCardClass(t) : t.card,
+              ),
+            },
+            h(
+              "div",
+              { class: "min-w-0" },
+              h(
+                "div",
+                { class: "flex flex-wrap items-center gap-2" },
+                h("h3", { class: "font-display text-xl font-bold" }, plan.name),
+                plan.popular
+                  ? h("span", { class: ribbonClass(t) }, icon("sparkles", "h-3 w-3"), "Paling populer")
+                  : null,
+              ),
+              h("p", { class: cx("mt-2 text-sm leading-relaxed", t.muted) }, plan.desc),
+            ),
+            h(
+              "div",
+              { class: "flex items-end gap-1.5" },
+              h("span", { class: "font-display text-4xl font-bold leading-none tracking-tight" }, plan.price),
+              plan.period ? h("span", { class: cx("pb-1 text-sm", t.muted) }, plan.period) : null,
+            ),
+            h(
+              "ul",
+              { class: "grid gap-x-5 gap-y-2.5 sm:grid-cols-2" },
+              plan.features.map((f) =>
+                h(
+                  "li",
+                  { class: "flex items-start gap-2 text-sm" },
+                  icon("check", cx("mt-0.5 h-4 w-4 shrink-0", t.check)),
+                  h("span", null, f),
+                ),
+              ),
+            ),
+            h(
+              "div",
+              { class: "shrink-0 lg:w-40" },
+              btn(ctx, plan.cta, "#contact", plan.popular ? "primary" : "secondary", { full: true }),
+            ),
+          ),
+        ),
+      ),
+      h(
+        "p",
+        { class: cx("mt-8 text-sm", t.muted, headAlign(ctx) === "center" ? "text-center" : "text-left") },
+        content.pricingFootnote,
+      ),
+    ),
+  );
+}
+
 function Pricing(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
   const { content } = ctx;
+
+  if (content.plans.length >= 2 && t.style !== "glassmorphism" && ctx.variant(3, "pricing") === 0) {
+    return PricingStacked(ctx, index);
+  }
+
   return h(
     "section",
     { id: "pricing", class: cx("relative scroll-mt-24", t.sectionLayer, t.section, t.sectionAlt) },
@@ -1063,9 +1268,68 @@ function Pricing(ctx: RenderCtx, index: number): VNode {
 /* Testimonials                                                        */
 /* ------------------------------------------------------------------ */
 
+function TestimonialsMarquee(ctx: RenderCtx, index: number): VNode {
+  const t = ctx.theme;
+  const { content } = ctx;
+  const serif = t.style === "retro";
+
+  const card = (tm: (typeof content.testimonials)[number], hidden: boolean) =>
+    h(
+      "figure",
+      {
+        class: cx(t.card, "flex w-[21rem] shrink-0 flex-col sm:w-[26rem]"),
+        ...(hidden ? { "aria-hidden": "true" } : {}),
+      },
+      h(
+        "div",
+        { class: "flex items-center gap-0.5" },
+        [0, 1, 2, 3, 4].map(() => icon("star", cx("h-4 w-4 fill-current", t.star))),
+      ),
+      h(
+        "blockquote",
+        { class: cx("mt-5 flex-1", serif ? "font-display text-xl leading-snug" : "text-[15px] leading-relaxed sm:text-base") },
+        `“${fill(tm.quote, ctx.brand)}”`,
+      ),
+      h(
+        "figcaption",
+        { class: cx("mt-6 flex items-center gap-3 border-t pt-5", t.softBorder) },
+        h("span", { class: t.avatar }, tm.initials),
+        h(
+          "div",
+          { class: "min-w-0" },
+          h("p", { class: "text-sm font-semibold" }, tm.name),
+          h("p", { class: cx("text-xs", t.muted) }, tm.role),
+        ),
+      ),
+    );
+
+  const group = (hidden: boolean) =>
+    h(
+      "div",
+      { class: "flex shrink-0 gap-5 pr-5 lg:gap-6 lg:pr-6" },
+      content.testimonials.map((tm) => card(tm, hidden)),
+    );
+
+  return h(
+    "section",
+    { id: "testimonials", class: cx("relative scroll-mt-24 overflow-hidden", t.sectionLayer, t.section) },
+    h("div", { class: container() }, sectionHead(ctx, content.testimonialsIntro, index)),
+    h(
+      "div",
+      { class: "marquee-wrap mt-12 overflow-hidden" },
+      h("div", { class: "flex w-max animate-marquee items-stretch" }, group(false), group(true)),
+    ),
+  );
+}
+
 function Testimonials(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
   const { content } = ctx;
+
+  if (t.style !== "minimalist" && t.style !== "brutalism" && t.style !== "retro") {
+    const roll = ctx.variant(4, "testimonials");
+    if (roll === 1) return TestimonialsMarquee(ctx, index);
+  }
 
   // Editorial quote wall: one pull-quote next to two compact notes.
   if (t.style === "minimalist") {
@@ -1130,6 +1394,70 @@ function Testimonials(ctx: RenderCtx, index: number): VNode {
   }
 
   const serif = t.style === "retro";
+
+  if (["corporate", "modern-dark", "glassmorphism"].includes(t.style) && ctx.variant(4, "testimonials") === 0) {
+    const [first, ...rest] = content.testimonials;
+    const ink = t.dark ? "text-white" : "text-zinc-900";
+    const softInk = t.dark ? "text-white/80" : "text-zinc-700";
+    return h(
+      "section",
+      { id: "testimonials", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
+      h(
+        "div",
+        { class: container() },
+        sectionHead(ctx, content.testimonialsIntro, index),
+        h(
+          "div",
+          { class: "mt-12 grid gap-10 lg:grid-cols-[1.25fr_0.75fr] lg:gap-16" },
+          first
+            ? h(
+                "figure",
+                { class: "flex flex-col justify-center" },
+                h(
+                  "blockquote",
+                  { class: cx("font-display text-3xl leading-[1.18] tracking-tight sm:text-4xl", ink) },
+                  `“${fill(first.quote, ctx.brand)}”`,
+                ),
+                h(
+                  "figcaption",
+                  { class: "mt-8 flex items-center gap-3" },
+                  h("span", { class: t.avatar }, first.initials),
+                  h(
+                    "div",
+                    { class: "min-w-0" },
+                    h("p", { class: "text-sm font-semibold" }, first.name),
+                    h("p", { class: cx("text-xs", t.muted) }, first.role),
+                  ),
+                ),
+              )
+            : null,
+          h(
+            "div",
+            { class: cx("flex flex-col border-t", t.softBorder) },
+            rest.map((tm, i) =>
+              h(
+                "figure",
+                { class: cx("flex flex-1 flex-col justify-center py-7", i > 0 && "border-t", t.softBorder) },
+                h("blockquote", { class: cx("text-[15px] leading-relaxed", softInk) }, `“${fill(tm.quote, ctx.brand)}”`),
+                h(
+                  "figcaption",
+                  { class: "mt-5 flex items-center gap-3" },
+                  h("span", { class: cx(t.avatar, "h-9 w-9 text-xs") }, tm.initials),
+                  h(
+                    "div",
+                    { class: "min-w-0" },
+                    h("p", { class: "text-sm font-semibold" }, tm.name),
+                    h("p", { class: cx("text-xs", t.muted) }, tm.role),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   return h(
     "section",
     { id: "testimonials", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
@@ -1203,6 +1531,35 @@ function Faq(ctx: RenderCtx, index: number): VNode {
         { class: container("grid gap-8 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16") },
         h("div", { class: "lg:sticky lg:top-28 lg:self-start" }, sectionHead(ctx, ctx.content.faqIntro, index)),
         h("div", { class: cx("border-t", t.softBorder) }, items),
+      ),
+    );
+  }
+
+  if (ctx.content.faqs.length >= 3 && ctx.variant(2, "faq") === 1) {
+    return h(
+      "section",
+      { id: "faq", class: cx("relative scroll-mt-24", t.sectionLayer, t.section, t.sectionAlt) },
+      h(
+        "div",
+        { class: container() },
+        sectionHead(ctx, ctx.content.faqIntro, index),
+        h(
+          "div",
+          { class: "mt-12 grid items-start gap-4 md:grid-cols-2 lg:gap-5" },
+          ctx.content.faqs.map((f, i) =>
+            h(
+              "details",
+              { class: cx("group", t.card, t.cardHover), open: i === 0 ? true : undefined },
+              h(
+                "summary",
+                { class: "flex cursor-pointer items-center justify-between gap-4" },
+                h("span", { class: "text-left font-display text-lg font-semibold leading-snug" }, f.q),
+                icon("chevron-down", cx("h-5 w-5 shrink-0 transition-transform group-open:rotate-180", t.muted)),
+              ),
+              h("p", { class: cx("mt-3 text-sm leading-relaxed sm:text-[15px]", t.muted) }, f.a),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1316,6 +1673,14 @@ function Cta(ctx: RenderCtx): VNode {
   const s = ctaStyle(t);
   const isNewsletter = spec.category === "ecommerce";
 
+  const primaryButton = h(
+    "a",
+    { href: ctaPrimaryHref(ctx), class: t.btnPrimary },
+    spec.category === "portfolio" ? icon("mail", "h-4 w-4") : null,
+    content.ctaPrimaryLabel,
+    spec.category !== "portfolio" ? icon("arrow-right", "h-4 w-4") : null,
+  );
+
   const action = isNewsletter
     ? h(
         "div",
@@ -1329,24 +1694,38 @@ function Cta(ctx: RenderCtx): VNode {
           class: cx(t.input, "min-w-0 flex-1"),
           required: true,
         }),
-        h(
-          "a",
-          { href: ctaPrimaryHref(ctx), class: cx(t.btnPrimary, "shrink-0") },
-          content.ctaPrimaryLabel,
-          icon("arrow-right", "h-4 w-4"),
-        ),
+        h("a", { href: ctaPrimaryHref(ctx), class: cx(t.btnPrimary, "shrink-0") }, content.ctaPrimaryLabel, icon("arrow-right", "h-4 w-4")),
       )
-    : h(
+    : h("div", { class: "mt-8 flex justify-center" }, primaryButton);
+
+  if (!isNewsletter && ctx.variant(2, "cta") === 1) {
+    const leftPanel = s.panel.replace(/text-center/g, "text-left");
+    return h(
+      "section",
+      { id: "contact", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
+      h(
         "div",
-        { class: "mt-8 flex justify-center" },
+        { class: container() },
         h(
-          "a",
-          { href: ctaPrimaryHref(ctx), class: t.btnPrimary },
-          spec.category === "portfolio" ? icon("mail", "h-4 w-4") : null,
-          content.ctaPrimaryLabel,
-          spec.category !== "portfolio" ? icon("arrow-right", "h-4 w-4") : null,
+          "div",
+          { class: leftPanel },
+          s.deco,
+          h(
+            "div",
+            { class: "relative grid gap-8 lg:grid-cols-[1.2fr_auto] lg:items-center lg:gap-12" },
+            h(
+              "div",
+              { class: "min-w-0" },
+              h("h2", { class: cx(s.heading, "max-w-2xl") }, ...richText(ctx, content.ctaTitle, s.highlight)),
+              h("p", { class: cx(s.sub, "mt-5 max-w-xl") }, fill(content.ctaSub, ctx.brand)),
+              h("p", { class: cx(s.note, "mt-4 text-sm") }, content.ctaNote),
+            ),
+            h("div", { class: "flex shrink-0" }, primaryButton),
+          ),
         ),
-      );
+      ),
+    );
+  }
 
   return h(
     "section",

@@ -124,7 +124,7 @@ function hasKeyword(text: string, keyword: string): boolean {
 
 export function detectStyle(text: string): StyleId | null {
   const t = text.toLowerCase();
-  const explicit = t.match(/\b(?:gaya|style|nuansa|bertema|tema)\s+([a-z-]+)/);
+  const explicit = t.match(/\b(?:gaya|style|nuansa|bertema|tema)\s*[:=]?\s*([a-z-]+)/);
   if (explicit) {
     const word = explicit[1];
     for (const s of STYLES) {

@@ -205,7 +205,8 @@ summary::-webkit-details-marker { display: none; }
 .animate-float-delay { animation: float 7s ease-in-out 1.6s infinite; }
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .animate-marquee { animation: marquee 28s linear infinite; }
-.marquee-wrap:hover .animate-marquee { animation-play-state: paused; }`;
+.marquee-wrap:hover .animate-marquee { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .animate-rise, .animate-float, .animate-float-delay, .animate-marquee { animation: none !important; } }`;
 
   const gridCss = `.bg-grid { background-image: linear-gradient(to right, rgba(128, 128, 128, 0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(128, 128, 128, 0.14) 1px, transparent 1px); background-size: 56px 56px; }`;
   const darkGridCss = `.bg-grid { background-image: linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px); background-size: 56px 56px; }`;
