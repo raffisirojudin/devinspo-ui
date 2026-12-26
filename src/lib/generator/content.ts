@@ -49,6 +49,17 @@ export interface SectionIntro {
   sub: string;
 }
 
+export interface ProcessStep {
+  title: string;
+  desc: string;
+}
+
+export interface TeamMember {
+  name: string;
+  role: string;
+  initials: string;
+}
+
 export interface CategoryContent {
   brands: string[];
   heroEyebrows: string[];
@@ -65,6 +76,10 @@ export interface CategoryContent {
   stats: Stat[];
   showcaseIntro: SectionIntro;
   showcase: ShowcaseItem[];
+  processIntro: SectionIntro;
+  process: ProcessStep[];
+  teamIntro: SectionIntro;
+  team: TeamMember[];
   pricingIntro: SectionIntro;
   plans: Plan[];
   pricingFootnote: string;
@@ -290,6 +305,28 @@ const SAAS: CategoryContent = {
   ctaPrimaryLabel: "Coba gratis sekarang",
   ctaNote: "Gratis 14 hari · Batal kapan saja",
   footerTagline: "Workspace yang membuat kerja tim terasa lebih ringan.",
+  processIntro: {
+    eyebrow: "Cara kerja",
+    title: "Dari undangan sampai *rutinitas* dalam satu sore",
+    sub: "Tidak perlu konsultan implementasi. Empat langkah ini sudah cukup untuk mulai rapi.",
+  },
+  process: [
+    { title: "Buat workspace", desc: "Undang tim dan impor tugas dari spreadsheet atau alat yang sedang dipakai." },
+    { title: "Susun alur kerja", desc: "Kelompokkan proyek ke papan, tetapkan status, dan tentukan siapa penanggung jawabnya." },
+    { title: "Otomatiskan rutinitas", desc: "Buat aturan pengingat dan perpindahan status agar tidak ada pekerjaan yang terlupa." },
+    { title: "Pantau progres", desc: "Baca laporan mingguan dan atur ulang prioritas berdasarkan beban kerja nyata." },
+  ],
+  teamIntro: {
+    eyebrow: "Tim kami",
+    title: "Orang di balik *kerja yang lebih ringan*",
+    sub: "Tim kecil yang membangun, memakai, dan mendampingi {brand} setiap hari.",
+  },
+  team: [
+    { name: "Arka Mahendra", role: "Co-founder & CEO", initials: "AM" },
+    { name: "Sinta Larasati", role: "Head of Product", initials: "SL" },
+    { name: "Bayu Nugroho", role: "Lead Engineer", initials: "BN" },
+    { name: "Dewi Anggraini", role: "Customer Success Lead", initials: "DA" },
+  ],
   footerCols: [
     { title: "Produk", links: ["Fitur", "Harga", "Integrasi", "Changelog"] },
     { title: "Perusahaan", links: ["Tentang kami", "Karier", "Blog", "Kontak"] },
@@ -496,6 +533,28 @@ const PORTFOLIO: CategoryContent = {
   ctaPrimaryLabel: "Kirim email",
   ctaNote: "Gratis sesi diskusi 30 menit · tanpa komitmen",
   footerTagline: "Product designer & frontend developer yang peduli pada detail.",
+  processIntro: {
+    eyebrow: "Cara saya bekerja",
+    title: "Proses yang *jelas*, tanpa kejutan",
+    sub: "Empat tahap singkat agar Anda tahu kapan feedback dibutuhkan dan kapan hasil siap ditinjau.",
+  },
+  process: [
+    { title: "Diskusi lingkup", desc: "Kita sepakati tujuan, pengguna, dan batasan proyek dalam satu sesi singkat." },
+    { title: "Riset & kerangka", desc: "Saya petakan alur utama dan mengumpulkan referensi sebelum menyentuh desain detail." },
+    { title: "Desain bertahap", desc: "Mockup ditinjau per layar, bukan sekali jadi, sehingga revisi tetap terkendali." },
+    { title: "Serah terima", desc: "Anda menerima file, kode, dan dokumentasi komponen yang siap dipakai tim." },
+  ],
+  teamIntro: {
+    eyebrow: "Kolaborator",
+    title: "Orang yang biasa saya *ajak bekerja sama*",
+    sub: "Untuk proyek yang butuh keahlian di luar desain dan frontend, saya bekerja dengan rekan yang sudah teruji.",
+  },
+  team: [
+    { name: "Raka Pratama", role: "Product Designer & Developer", initials: "RP" },
+    { name: "Nadia Putri", role: "UX Researcher", initials: "NP" },
+    { name: "Bima Arya", role: "Backend Engineer", initials: "BA" },
+    { name: "Sekar Ayu", role: "Copywriter & Content Strategist", initials: "SA" },
+  ],
   footerCols: [
     { title: "Navigasi", links: ["Karya", "Layanan", "Tentang", "Kontak"] },
     { title: "Sosial", links: ["Dribbble", "Instagram", "LinkedIn", "GitHub"] },
@@ -711,6 +770,28 @@ const ECOMMERCE: CategoryContent = {
   ctaPrimaryLabel: "Berlangganan",
   ctaNote: "Tanpa spam. Bisa berhenti berlangganan kapan saja.",
   footerTagline: "Barang harian dengan material jujur dan desain yang awet.",
+  processIntro: {
+    eyebrow: "Cara belanja",
+    title: "Dari keranjang sampai *rumahmu*",
+    sub: "Empat langkah sederhana, dengan kabar status di setiap tahap.",
+  },
+  process: [
+    { title: "Pilih produk", desc: "Cek ukuran, bahan, dan ketersediaan stok di halaman produk." },
+    { title: "Bayar dengan aman", desc: "Pilih transfer, QRIS, kartu, atau e-wallet — semua lewat gateway terenkripsi." },
+    { title: "Dikemas di hari yang sama", desc: "Pesanan sebelum pukul 14.00 WIB langsung kami periksa dan kemas." },
+    { title: "Lacak pengiriman", desc: "Nomor resi dikirim lewat email dan WhatsApp begitu paket diserahkan ke kurir." },
+  ],
+  teamIntro: {
+    eyebrow: "Di balik layar",
+    title: "Orang yang menyiapkan *pesananmu*",
+    sub: "Tim kecil yang mengurasi produk, mengemas paket, dan menjawab pertanyaanmu.",
+  },
+  team: [
+    { name: "Nara Wijaya", role: "Founder & Kurator Produk", initials: "NW" },
+    { name: "Gilang Ramadhan", role: "Kepala Operasional", initials: "GR" },
+    { name: "Putri Maharani", role: "Layanan Pelanggan", initials: "PM" },
+    { name: "Yoga Pratama", role: "Gudang & Pengiriman", initials: "YP" },
+  ],
   footerCols: [
     { title: "Belanja", links: ["Semua produk", "Koleksi baru", "Paket bundling", "Kartu hadiah"] },
     { title: "Bantuan", links: ["Lacak pesanan", "Pengiriman & retur", "Panduan ukuran", "Hubungi kami"] },
@@ -918,6 +999,28 @@ const AGENCY: CategoryContent = {
   ctaPrimaryLabel: "Kirim brief",
   ctaNote: "Gratis sesi discovery 30 menit",
   footerTagline: "Studio kreatif yang membuat brand terlihat lebih baik dan bekerja lebih keras.",
+  processIntro: {
+    eyebrow: "Proses kerja",
+    title: "Dari brief sampai *peluncuran*",
+    sub: "Tahapan yang sama kami pakai untuk setiap klien — jelas, terukur, tanpa kerja ulang.",
+  },
+  process: [
+    { title: "Discovery & strategi", desc: "Riset pasar, wawancara pemangku kepentingan, dan rumusan posisi brand." },
+    { title: "Konsep & arah seni", desc: "Dua hingga tiga arah visual dengan alasan yang jelas, bukan sekadar moodboard." },
+    { title: "Desain & produksi", desc: "Eksplorasi terpilih dikembangkan menjadi identitas dan situs siap tayang." },
+    { title: "Peluncuran & evaluasi", desc: "Kami temani rilis, pantau metrik awal, dan susun rekomendasi perbaikan." },
+  ],
+  teamIntro: {
+    eyebrow: "Tim inti",
+    title: "Orang-orang di balik *Studio Arah*",
+    sub: "Tim kecil dengan peran jelas: strategi, desain, dan teknologi duduk di meja yang sama.",
+  },
+  team: [
+    { name: "Arya Pradana", role: "Creative Director", initials: "AP" },
+    { name: "Salsabila Putri", role: "Brand Strategist", initials: "SP" },
+    { name: "Rizky Hidayat", role: "Design Lead", initials: "RH" },
+    { name: "Maya Kusuma", role: "Frontend Engineer", initials: "MK" },
+  ],
   footerCols: [
     { title: "Studio", links: ["Tentang kami", "Tim", "Karier", "Kontak"] },
     { title: "Layanan", links: ["Brand Identity", "Web Experience", "Campaign", "Motion"] },
@@ -1100,6 +1203,28 @@ const EVENT: CategoryContent = {
   ctaPrimaryLabel: "Daftar sekarang",
   ctaNote: "Early bird berakhir 30 September 2027",
   footerTagline: "Tiga hari untuk belajar, terhubung, dan pulang dengan ide baru.",
+  processIntro: {
+    eyebrow: "Cara mendaftar",
+    title: "Dari tiket sampai *e-ticket* dalam 5 menit",
+    sub: "Tidak perlu antre. Semua langkah bisa diselesaikan dari ponsel.",
+  },
+  process: [
+    { title: "Pilih tiket", desc: "Pilih kategori tiket dan jumlah peserta sesuai kebutuhan tim." },
+    { title: "Isi data peserta", desc: "Lengkapi nama, email, dan info khusus untuk konferensi." },
+    { title: "Terima e-ticket", desc: "E-ticket dikirim ke email, lengkap dengan QR untuk check-in." },
+    { title: "Datang & scan QR", desc: "Check-in cepat di lokasi dan klaim badge serta goodie bag." },
+  ],
+  teamIntro: {
+    eyebrow: "Pembicara",
+    title: "Pembicara yang *tidak hanya* bercerita",
+    sub: "Praktisi yang membuka proses kerja nyata — lengkap dengan angka, kegagalan, dan pelajaran.",
+  },
+  team: [
+    { name: "Nadia Putri", role: "Product Lead · Lumina", initials: "NP" },
+    { name: "Kevin Tanuwijaya", role: "Founder · Northwind", initials: "KT" },
+    { name: "Sekar Ayu", role: "Design Director · Ruang Ide", initials: "SA" },
+    { name: "Bima Arya", role: "Staff Engineer · Sagara", initials: "BA" },
+  ],
   footerCols: [
     { title: "Acara", links: ["Jadwal", "Speaker", "Tiket", "Lokasi"] },
     { title: "Ikuti", links: ["Instagram", "LinkedIn", "YouTube", "Newsletter"] },

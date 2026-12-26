@@ -26,6 +26,9 @@ export interface ConvertRequest {
   format: "jsx";
   spec: DesignSpec | null;
   html?: string;
+  /** Original prompt, so the local converter can reproduce brief-specific copy. */
+  prompt?: string;
+  inputs?: DesignInputs;
 }
 
 export type ApiRequest = GenerateRequest | RefineRequest | ConvertRequest;

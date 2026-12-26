@@ -382,7 +382,7 @@ function FeaturesEditorial(ctx: RenderCtx, index: number): VNode {
               "div",
               { class: "min-w-0" },
               h("h3", { class: "font-display text-2xl leading-tight tracking-tight" }, f.title),
-              h("p", { class: cx("mt-2 max-w-xl text-[15px] leading-relaxed", t.muted) }, f.desc),
+              f.desc ? h("p", { class: cx("mt-2 max-w-xl text-[15px] leading-relaxed", t.muted) }, f.desc) : null,
             ),
             h("span", { class: cx("pt-1 text-zinc-400", t.check) }, icon(f.icon, "h-5 w-5")),
           ),
@@ -438,7 +438,9 @@ function FeaturesBento(ctx: RenderCtx, index: number): VNode {
               { class: cx("relative mt-6 font-display font-semibold leading-snug", big ? "text-2xl sm:text-3xl" : "text-xl") },
               f.title,
             ),
-            h("p", { class: cx("relative mt-3 max-w-md text-sm leading-relaxed sm:text-[15px]", t.muted) }, f.desc),
+            f.desc
+              ? h("p", { class: cx("relative mt-3 max-w-md text-sm leading-relaxed sm:text-[15px]", t.muted) }, f.desc)
+              : null,
           );
         }),
         h(
@@ -488,7 +490,7 @@ function FeaturesNumbered(ctx: RenderCtx, index: number): VNode {
               h("span", { class: cx("select-none leading-none", t.num) }, pad2(i + 1)),
             ),
             h("h3", { class: cx(t.h3, "mt-7") }, f.title),
-            h("p", { class: cx("mt-3 text-sm leading-relaxed sm:text-[15px]", t.muted) }, f.desc),
+            f.desc ? h("p", { class: cx("mt-3 text-sm leading-relaxed sm:text-[15px]", t.muted) }, f.desc) : null,
           ),
         ),
       ),
@@ -515,7 +517,7 @@ function FeaturesCards(ctx: RenderCtx, index: number): VNode {
             { class: cx(t.card, t.cardHover) },
             h("span", { class: t.iconWrap }, icon(f.icon, "h-5 w-5")),
             h("h3", { class: cx(t.h3, "mt-6") }, f.title),
-            h("p", { class: cx("mt-3 text-sm leading-relaxed sm:text-[15px]", t.muted) }, f.desc),
+            f.desc ? h("p", { class: cx("mt-3 text-sm leading-relaxed sm:text-[15px]", t.muted) }, f.desc) : null,
           ),
         ),
       ),
@@ -535,6 +537,81 @@ function Features(ctx: RenderCtx, index: number): VNode {
     default:
       return FeaturesCards(ctx, index);
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Process                                                             */
+/* ------------------------------------------------------------------ */
+
+function ProcessStepsList(ctx: RenderCtx, index: number): VNode {
+  const t = ctx.theme;
+  const { content } = ctx;
+  return h(
+    "section",
+    { id: "process", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
+    h(
+      "div",
+      { class: container("grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16") },
+      h("div", { class: "lg:sticky lg:top-28 lg:self-start" }, sectionHead(ctx, content.processIntro, index)),
+      h(
+        "ol",
+        { class: cx("border-b", t.softBorder) },
+        content.process.map((step, i) =>
+          h(
+            "li",
+            { class: cx("grid grid-cols-[3.25rem_1fr] gap-4 border-t py-7 sm:grid-cols-[4.5rem_1fr] sm:gap-6", t.softBorder) },
+            h("span", { class: cx("select-none leading-none", t.num) }, pad2(i + 1)),
+            h(
+              "div",
+              { class: "min-w-0" },
+              h("h3", { class: "font-display text-2xl leading-tight tracking-tight" }, step.title),
+              step.desc ? h("p", { class: cx("mt-2 max-w-xl text-[15px] leading-relaxed", t.muted) }, step.desc) : null,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function ProcessCards(ctx: RenderCtx, index: number): VNode {
+  const t = ctx.theme;
+  const { content } = ctx;
+  const grid =
+    content.process.length === 3 ? "md:grid-cols-3" : content.process.length === 5 ? "md:grid-cols-2 lg:grid-cols-5" : "md:grid-cols-2 lg:grid-cols-4";
+  return h(
+    "section",
+    { id: "process", class: cx("relative scroll-mt-24", t.sectionLayer, t.section, t.sectionAlt) },
+    h(
+      "div",
+      { class: container() },
+      sectionHead(ctx, content.processIntro, index),
+      h(
+        "ol",
+        { class: cx("mt-12 grid gap-5", grid) },
+        content.process.map((step, i) =>
+          h(
+            "li",
+            { class: cx(t.card, t.cardHover, "relative flex flex-col overflow-hidden") },
+            h(
+              "div",
+              { class: "flex items-center justify-between gap-4" },
+              h("span", { class: cx("select-none leading-none", t.num) }, pad2(i + 1)),
+              i < content.process.length - 1 ? h("span", { class: cx("hidden h-px flex-1 lg:block", t.rule) }) : null,
+            ),
+            h("h3", { class: cx(t.h3, "mt-6") }, step.title),
+            step.desc ? h("p", { class: cx("mt-3 text-sm leading-relaxed sm:text-[15px]", t.muted) }, step.desc) : null,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function Process(ctx: RenderCtx, index: number): VNode {
+  const editorialStyles = ["minimalist", "modern-dark", "glassmorphism"];
+  const preferList = editorialStyles.includes(ctx.theme.style) ? ctx.variant(4, "process") !== 0 : ctx.variant(4, "process") === 0;
+  return preferList ? ProcessStepsList(ctx, index) : ProcessCards(ctx, index);
 }
 
 /* ------------------------------------------------------------------ */
@@ -644,7 +721,7 @@ function showcaseCard(ctx: RenderCtx, item: ShowcaseItem, i: number): VNode {
         "div",
         { class: "p-5" },
         h("h3", { class: t.h3 }, item.title),
-        h("p", { class: cx("mt-1.5 text-sm leading-relaxed", t.muted) }, item.desc),
+        item.desc ? h("p", { class: cx("mt-1.5 text-sm leading-relaxed", t.muted) }, item.desc) : null,
         h(
           "div",
           { class: "mt-5 flex items-end justify-between gap-3" },
@@ -692,7 +769,7 @@ function showcaseCard(ctx: RenderCtx, item: ShowcaseItem, i: number): VNode {
         h("span", { class: t.tag }, item.tag),
       ),
       h("h3", { class: cx(t.h3, "mt-5") }, item.title),
-      h("p", { class: cx("mt-2 text-sm leading-relaxed", t.muted) }, item.desc),
+      item.desc ? h("p", { class: cx("mt-2 text-sm leading-relaxed", t.muted) }, item.desc) : null,
       item.meta
         ? h(
             "p",
@@ -711,7 +788,7 @@ function showcaseCard(ctx: RenderCtx, item: ShowcaseItem, i: number): VNode {
       h("span", { class: t.iconWrap }, icon(item.icon ?? "layers", "h-5 w-5")),
       h("p", { class: cx("mt-6 text-xs font-semibold uppercase tracking-wider", t.check) }, item.tag),
       h("h3", { class: cx(t.h3, "mt-2") }, item.title),
-      h("p", { class: cx("mt-3 text-sm leading-relaxed", t.muted) }, item.desc),
+      item.desc ? h("p", { class: cx("mt-3 text-sm leading-relaxed", t.muted) }, item.desc) : null,
       item.highlight
         ? h(
             "p",
@@ -767,7 +844,7 @@ function showcaseCard(ctx: RenderCtx, item: ShowcaseItem, i: number): VNode {
     h(
       "div",
       { class: "p-6" },
-      h("p", { class: cx("text-sm leading-relaxed", t.muted) }, item.desc),
+      item.desc ? h("p", { class: cx("text-sm leading-relaxed", t.muted) }, item.desc) : null,
       item.highlight
         ? h(
             "div",
@@ -808,6 +885,94 @@ function Showcase(ctx: RenderCtx, index: number): VNode {
       sectionHead(ctx, ctx.content.showcaseIntro, index),
       h("div", { class: cx("mt-12", gridClass) }, ctx.content.showcase.map((item, i) => showcaseCard(ctx, item, i))),
     ),
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Team                                                                */
+/* ------------------------------------------------------------------ */
+
+function TeamGrid(ctx: RenderCtx, variant: number): VNode {
+  const t = ctx.theme;
+  const { content } = ctx;
+  return (
+    h(
+      "div",
+      { class: cx("mt-12 grid gap-5 sm:grid-cols-2", content.team.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3", "lg:gap-6") },
+      content.team.map((member, i) => {
+        const look = tileLook(i, t);
+        const shape = variant === 1 ? "rounded-2xl" : "rounded-full";
+        return h(
+          "article",
+          { class: cx(t.card, t.cardHover, "flex flex-col") },
+          h(
+            "div",
+            { class: "flex items-center gap-4" },
+            h(
+              "span",
+              {
+                class: cx(
+                  "flex h-14 w-14 shrink-0 items-center justify-center font-display text-base font-bold tracking-wide",
+                  shape,
+                  look.bgClass,
+                  look.fgClass,
+                ),
+                "aria-hidden": "true",
+              },
+              member.initials,
+            ),
+            h("span", { class: cx("font-mono text-[11px]", t.muted) }, pad2(i + 1)),
+          ),
+          h("h3", { class: cx(t.h3, "mt-6") }, member.name),
+          h("p", { class: cx("mt-1.5 text-sm", t.muted) }, member.role),
+        );
+      }),
+    )
+  );
+}
+
+function TeamList(ctx: RenderCtx): VNode {
+  const t = ctx.theme;
+  const { content } = ctx;
+  return h(
+    "div",
+    { class: cx("mt-12 grid border-t sm:grid-cols-2", t.softBorder) },
+    content.team.map((member, i) =>
+      h(
+        "article",
+        {
+          class: cx(
+            "flex items-center gap-5 border-b py-6 sm:px-6",
+            t.softBorder,
+            i % 2 === 1 && "sm:border-l",
+            "first:sm:pl-0",
+          ),
+        },
+        h("span", { class: cx("shrink-0 select-none leading-none", t.num) }, pad2(i + 1)),
+        h(
+          "div",
+          { class: "min-w-0 flex-1" },
+          h("h3", { class: "font-display text-xl leading-tight tracking-tight" }, member.name),
+          h("p", { class: cx("mt-1 text-sm", t.muted) }, member.role),
+        ),
+        h("span", { class: cx("hidden shrink-0 font-mono text-xs sm:block", t.muted), "aria-hidden": "true" }, member.initials),
+      ),
+    ),
+  );
+}
+
+function Team(ctx: RenderCtx, index: number): VNode {
+  const t = ctx.theme;
+  const { content } = ctx;
+  const variant = ctx.variant(3, "team");
+  const body =
+    t.style === "minimalist" || (t.style === "brutalism" && variant === 0)
+      ? TeamList(ctx)
+      : TeamGrid(ctx, variant === 2 ? 1 : 0);
+  return h(
+    "section",
+    { id: "team", class: cx("relative scroll-mt-24", t.sectionLayer, t.section) },
+    h("div", { class: container() }, sectionHead(ctx, content.teamIntro, index), body),
   );
 }
 
@@ -1297,8 +1462,10 @@ export function renderSections(ctx: RenderCtx): VNode[] {
     hero: Hero,
     logos: Logos,
     features: Features,
+    process: Process,
     stats: Stats,
     showcase: Showcase,
+    team: Team,
     pricing: Pricing,
     testimonials: Testimonials,
     faq: Faq,

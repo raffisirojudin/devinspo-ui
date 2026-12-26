@@ -469,13 +469,14 @@ export const useWorkspace = create<WorkspaceState>()(
 
           try {
             const onChunk = (acc: string) => set({ streamText: acc });
+            const refineInputs = { ...s.inputs, prompt: current.prompt };
             const localPayload = {
               mode: "refine" as const,
               engine: "local" as const,
               spec: baseSpec,
               instruction: text,
               currentCode: current.html,
-              inputs: s.inputs,
+              inputs: refineInputs,
               locked,
             };
             let result: StreamResult;
@@ -487,7 +488,7 @@ export const useWorkspace = create<WorkspaceState>()(
                   spec: baseSpec,
                   instruction: text,
                   currentCode: current.html,
-                  inputs: s.inputs,
+                  inputs: refineInputs,
                   locked,
                 },
                 onChunk,
@@ -598,7 +599,13 @@ export const useWorkspace = create<WorkspaceState>()(
 
           try {
             const primaryEngine: Engine = current.engine === "ai" ? "ai" : "local";
-            const localPayload = { mode: "convert" as const, engine: "local" as const, format: "jsx" as const, spec };
+            const localPayload = {
+              mode: "convert" as const,
+              engine: "local" as const,
+              format: "jsx" as const,
+              spec,
+              prompt: current.prompt,
+            };
             let result: StreamResult;
             try {
               result = await fetchCode({
@@ -607,6 +614,7 @@ export const useWorkspace = create<WorkspaceState>()(
                 format: "jsx",
                 spec,
                 html: current.html,
+                prompt: current.prompt,
               });
             } catch (err) {
               if (primaryEngine !== "ai" || !spec) throw err;

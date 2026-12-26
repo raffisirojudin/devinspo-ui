@@ -1,16 +1,25 @@
 import type { CategoryId, DesignSpec, SectionId } from "../types";
 import { bestTextOn, mix } from "../colors";
+import { applyBrief, extractBrief, type Brief } from "./brief";
 import { CATEGORY_DEFAULTS, CONTENT, fill, type CategoryContent } from "./content";
 import { buildTheme, type Theme } from "./theme";
 import { h, type Child } from "./vnode";
+
+export interface RenderOptions {
+  /** Raw prompt / PRD used to pull brief-specific copy into the local template. */
+  prompt?: string;
+}
 
 export interface RenderCtx {
   spec: DesignSpec;
   theme: Theme;
   content: CategoryContent;
+  brief: Brief;
   brand: string;
   seed: number;
   pick<T>(arr: T[], offset?: number): T;
+  /** Deterministic pseudo-random integer in [0, max) from the seed and a salt. */
+  variant(max: number, salt: number | string): number;
 }
 
 function hashInt(n: number): number {
@@ -19,19 +28,34 @@ function hashInt(n: number): number {
   return (x ^ (x >>> 16)) >>> 0;
 }
 
-export function createCtx(spec: DesignSpec): RenderCtx {
-  const content = CONTENT[spec.category];
+function saltOf(salt: number | string): number {
+  if (typeof salt === "number") return salt;
+  let n = 7;
+  for (let i = 0; i < salt.length; i++) n = Math.imul(n, 31) + salt.charCodeAt(i);
+  return n >>> 0;
+}
+
+export function createCtx(spec: DesignSpec, options: RenderOptions = {}): RenderCtx {
+  const base = CONTENT[spec.category];
+  const brief = options.prompt?.trim() ? extractBrief(options.prompt, spec.category) : {};
+  const content = applyBrief(base, brief, spec.category);
   const brand = spec.brandName?.trim() || CATEGORY_DEFAULTS[spec.category].brand;
   const theme = buildTheme(spec);
+  const seed = spec.seed || 1;
   return {
     spec,
     theme,
     content,
+    brief,
     brand,
-    seed: spec.seed || 1,
+    seed,
     pick<T>(arr: T[], offset = 0): T {
-      const idx = hashInt(spec.seed * 131 + offset * 977 + arr.length * 17) % arr.length;
+      const idx = hashInt(seed * 131 + offset * 977 + arr.length * 17) % arr.length;
       return arr[idx];
+    },
+    variant(max: number, salt: number | string): number {
+      if (max <= 1) return 0;
+      return hashInt(seed * 733 + saltOf(salt) * 389 + 11) % max;
     },
   };
 }
@@ -76,8 +100,10 @@ export const SECTION_ANCHOR: Record<SectionId, string> = {
   hero: "top",
   logos: "trusted",
   features: "features",
+  process: "process",
   stats: "stats",
   showcase: "showcase",
+  team: "team",
   pricing: "pricing",
   testimonials: "testimonials",
   faq: "faq",

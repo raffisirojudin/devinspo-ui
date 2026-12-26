@@ -1,6 +1,6 @@
 import type { CategoryId, DesignSpec } from "../types";
 import { fill } from "./content";
-import { createCtx, type RenderCtx } from "./helpers";
+import { createCtx, type RenderCtx, type RenderOptions } from "./helpers";
 import { ANCHOR_GUARD_SCRIPT } from "./script";
 import { renderSections } from "./sections";
 import { cx, escapeHtml, renderHtmlMany, renderJsx } from "./vnode";
@@ -17,7 +17,24 @@ function stripMarkup(text: string): string {
   return text.replace(/\*/g, "");
 }
 
+function truncateAtWord(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > 24 ? cut.slice(0, lastSpace) : cut).replace(/[,;:–—-]+$/, "")}…`;
+}
+
 function pageTitle(ctx: RenderCtx): string {
+  if (ctx.brief.headline) {
+    const headline = truncateAtWord(stripMarkup(ctx.brief.headline), 62);
+    if (headline) return `${ctx.brand} — ${headline}`;
+  }
+  if (ctx.brief.sub) {
+    const firstSentence = stripMarkup(ctx.brief.sub).split(/(?<=[.!?])\s+/)[0].replace(/[.!?]+$/, "");
+    const summary = truncateAtWord(firstSentence, 68);
+    if (summary) return `${ctx.brand} — ${summary}`;
+  }
   const titles: Record<CategoryId, string> = {
     saas: `${ctx.brand} — Workspace tim yang lebih ringan`,
     portfolio: `${ctx.brand} — Product Designer & Frontend Developer`,
@@ -26,6 +43,11 @@ function pageTitle(ctx: RenderCtx): string {
     event: `${ctx.brand} — Konferensi Kreatif & Teknologi`,
   };
   return titles[ctx.spec.category];
+}
+
+/** Title that accounts for brief-specific copy, matching the generated <title>. */
+export function titleForDesign(spec: DesignSpec, options: RenderOptions = {}): string {
+  return pageTitle(createCtx(spec, options));
 }
 
 function pageDescription(ctx: RenderCtx): string {
@@ -50,8 +72,8 @@ function buildNodes(ctx: RenderCtx) {
   return [...ctx.theme.backdrop, ...renderSections(ctx)];
 }
 
-export function generateHtml(spec: DesignSpec): string {
-  const ctx = createCtx(spec);
+export function generateHtml(spec: DesignSpec, options: RenderOptions = {}): string {
+  const ctx = createCtx(spec, options);
   const t = ctx.theme;
   const title = pageTitle(ctx);
   const description = pageDescription(ctx);
@@ -102,8 +124,8 @@ function escapeForTemplateLiteral(css: string): string {
   return css.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
 }
 
-export function generateJsx(spec: DesignSpec): string {
-  const ctx = createCtx(spec);
+export function generateJsx(spec: DesignSpec, options: RenderOptions = {}): string {
+  const ctx = createCtx(spec, options);
   const t = ctx.theme;
   const title = pageTitle(ctx);
   const description = pageDescription(ctx);
@@ -144,11 +166,11 @@ export function generateJsx(spec: DesignSpec): string {
   return `${header}\n${nodesJsx}\n${footer}`;
 }
 
-export function generateDesign(spec: DesignSpec): GeneratedOutput {
-  const ctx = createCtx(spec);
+export function generateDesign(spec: DesignSpec, options: RenderOptions = {}): GeneratedOutput {
+  const ctx = createCtx(spec, options);
   return {
-    html: generateHtml(spec),
-    jsx: generateJsx(spec),
+    html: generateHtml(spec, options),
+    jsx: generateJsx(spec, options),
     title: pageTitle(ctx),
     description: pageDescription(ctx),
     componentName: componentNameFor(ctx.brand),

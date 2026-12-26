@@ -9,6 +9,7 @@ import type {
 } from "./types";
 import { deriveAccent, normalizeHex } from "./colors";
 import { CATEGORIES, COLOR_WORDS, PALETTES, SECTION_LABELS, STYLES } from "./presets";
+import { extractBrief } from "./generator/brief";
 import { CATEGORY_DEFAULTS } from "./generator/content";
 
 export const CANONICAL_SECTIONS: SectionId[] = [
@@ -16,8 +17,10 @@ export const CANONICAL_SECTIONS: SectionId[] = [
   "hero",
   "logos",
   "features",
+  "process",
   "stats",
   "showcase",
+  "team",
   "pricing",
   "testimonials",
   "faq",
@@ -38,6 +41,20 @@ const PROTECTED_SECTIONS: SectionId[] = ["navbar", "hero", "footer"];
 const SECTION_KEYWORDS: Partial<Record<SectionId, string[]>> = {
   logos: ["logo", "logos", "trusted", "didukung", "sponsor", "sponsors", "partner", "klien kami", "diliput"],
   features: ["fitur", "features", "feature", "layanan", "keunggulan"],
+  process: [
+    "proses kerja",
+    "cara kerja",
+    "section proses",
+    "bagian proses",
+    "langkah-langkah",
+    "langkah demi langkah",
+    "tahapan",
+    "how it works",
+    "alur pendaftaran",
+    "alur pemesanan",
+    "alur pemakaian",
+    "alur onboarding",
+  ],
   stats: ["statistik", "stats", "angka", "pencapaian", "metrik"],
   showcase: [
     "showcase",
@@ -52,6 +69,18 @@ const SECTION_KEYWORDS: Partial<Record<SectionId, string[]>> = {
     "tampilkan produk",
     "daftar produk",
     "lineup",
+  ],
+  team: [
+    "tim kami",
+    "team kami",
+    "section tim",
+    "bagian tim",
+    "profil tim",
+    "struktur tim",
+    "pengurus",
+    "mentor",
+    "narasumber",
+    "pembicara",
   ],
   pricing: ["pricing", "harga", "paket", "tiket", "biaya", "price", "plan", "bundling"],
   testimonials: ["testimoni", "testimonials", "testimonial", "ulasan", "review", "kata klien"],
@@ -234,7 +263,11 @@ function findBrandMatch(text: string): { name: string; raw: string } | null {
   );
   const capital = text.match(/\b(?:untuk brand|nama brand|nama merek)\s+([A-Z][A-Za-z0-9&.-]*(?:\s+[A-Z][A-Za-z0-9&.-]*){0,2})/);
   const plain = text.match(/\b(?:nama brand|nama merek)\s+(?:adalah\s+|yaitu\s+)?([A-Za-z0-9][A-Za-z0-9&.-]{1,20})/i);
-  const match = quoted ?? assigned ?? capital ?? plain;
+  const forQuoted = text.match(/\b(?:untuk|bernama|aplikasi|produk)\s+["“']([^"”']{2,30})["”']/i);
+  const named = text.match(
+    /\b(?:bernama|merek|brand)\s+([A-Z][A-Za-z0-9&.-]*(?:\s+[A-Z][A-Za-z0-9&.-]*){0,2})(?=\s+(?:dengan|yang|untuk|bergaya|bertema|dan|di|ala|bernuansa)\b|[,.;!?]|$)/,
+  );
+  const match = quoted ?? assigned ?? capital ?? plain ?? named ?? forQuoted;
   if (!match) return null;
   let name = match[1].trim().replace(/\s+/g, " ");
   if (!name || BRAND_STOP.has(name.toLowerCase())) return null;
@@ -338,6 +371,25 @@ export function parsePrompt(inputs: DesignInputs, locked: LockedSelectors = {}):
     if (action === "remove" && !PROTECTED_SECTIONS.includes(section)) {
       sections = sections.filter((s) => s !== section);
     } else if (action === "add" && !sections.includes(section)) {
+      sections.push(section);
+    }
+  }
+  // A structured brief block (e.g. "Proses:", "Tim:", "Fitur:") implies its section,
+  // even when the wording never matches a section keyword.
+  const brief = extractBrief(prompt, category);
+  const briefSections: [SectionId, unknown][] = [
+    ["logos", brief.logos],
+    ["features", brief.features],
+    ["process", brief.process],
+    ["stats", brief.stats],
+    ["showcase", brief.showcase],
+    ["team", brief.team],
+    ["pricing", brief.plans],
+    ["testimonials", brief.testimonials],
+    ["faq", brief.faqs],
+  ];
+  for (const [section, data] of briefSections) {
+    if (data && !sections.includes(section) && actions.get(section) !== "remove") {
       sections.push(section);
     }
   }

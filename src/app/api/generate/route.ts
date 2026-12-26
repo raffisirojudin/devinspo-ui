@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerAiConfig, streamAiText, type ServerAiConfig } from "@/lib/ai";
 import type { ApiRequest, ConvertRequest, EngineChoice, GenerateRequest, RefineRequest } from "@/lib/ai-types";
-import { generateDesign, generateJsx } from "@/lib/generator";
-import { titleForSpec } from "@/lib/labels";
+import { generateDesign, generateJsx, titleForDesign } from "@/lib/generator";
 import { applyRefine, parsePrompt } from "@/lib/parser";
 import {
   buildConvertPrompt,
@@ -35,8 +34,8 @@ function specHeader(spec: DesignSpec | null): Record<string, string> {
   return spec ? { "X-Design-Spec": encode(JSON.stringify(spec)) } : {};
 }
 
-function titleHeader(spec: DesignSpec | null): Record<string, string> {
-  return spec ? { "X-Design-Title": encode(titleForSpec(spec)) } : {};
+function titleHeader(spec: DesignSpec | null, prompt = ""): Record<string, string> {
+  return spec ? { "X-Design-Title": encode(titleForDesign(spec, { prompt })) } : {};
 }
 
 /** Stream text to the client in small chunks to emulate token streaming for the local engine. */
@@ -70,19 +69,19 @@ function localTextResponse(text: string, headers: Record<string, string>): Respo
 
 function localGenerate(body: GenerateRequest, fallback: boolean): Response {
   const spec = parsePrompt(body.inputs, body.locked ?? {});
-  const out = generateDesign(spec);
+  const out = generateDesign(spec, { prompt: body.inputs.prompt });
   return localTextResponse(out.html, {
     "X-Engine": "local",
     "X-Format": "html",
     ...specHeader(spec),
-    ...titleHeader(spec),
+    ...titleHeader(spec, body.inputs.prompt),
     ...(fallback ? { "X-Fallback": "1" } : {}),
   });
 }
 
 async function aiGenerate(body: GenerateRequest, cfg: ServerAiConfig): Promise<Response> {
   const spec = parsePrompt(body.inputs, body.locked ?? {});
-  const title = titleForSpec(spec);
+  const title = titleForDesign(spec, { prompt: body.inputs.prompt });
   const system = buildSystemPrompt("html", "generate");
   const user = buildGeneratePrompt({ inputs: body.inputs, spec, title });
   const stream = await streamAiText(cfg, { system, user });
@@ -109,11 +108,11 @@ function localRefine(body: RefineRequest, fallback: boolean): Response {
     "X-Refine-Reply": encode(result.reply),
     "X-Refine-Changed": result.changed ? "1" : "0",
     ...specHeader(spec),
-    ...titleHeader(spec),
+    ...titleHeader(spec, body.inputs?.prompt ?? ""),
     ...(fallback ? { "X-Fallback": "1" } : {}),
   };
   if (!result.changed) return localTextResponse("", headers);
-  const html = generateDesign(spec).html;
+  const html = generateDesign(spec, { prompt: body.inputs?.prompt ?? "" }).html;
   return localTextResponse(html, headers);
 }
 
@@ -135,7 +134,7 @@ async function aiRefine(body: RefineRequest, cfg: ServerAiConfig): Promise<Respo
       "X-Refine-Reply": encode(reply),
       "X-Refine-Changed": "1",
       ...specHeader(body.spec),
-      ...titleHeader(body.spec),
+      ...titleHeader(body.spec, body.inputs?.prompt ?? ""),
     },
   });
 }
@@ -143,12 +142,13 @@ async function aiRefine(body: RefineRequest, cfg: ServerAiConfig): Promise<Respo
 function localConvert(body: ConvertRequest, fallback: boolean): Response {
   const format: OutputFormat = "jsx";
   if (!body.spec) return jsonError("Konversi lokal membutuhkan spesifikasi desain.", 400);
-  const jsx = generateJsx(body.spec);
+  const prompt = body.prompt ?? body.inputs?.prompt ?? "";
+  const jsx = generateJsx(body.spec, { prompt });
   return localTextResponse(jsx, {
     "X-Engine": "local",
     "X-Format": format,
     ...specHeader(body.spec),
-    ...titleHeader(body.spec),
+    ...titleHeader(body.spec, prompt),
     ...(fallback ? { "X-Fallback": "1" } : {}),
   });
 }

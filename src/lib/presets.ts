@@ -138,8 +138,10 @@ export const SECTION_LABELS: Record<SectionId, string> = {
   hero: "Hero",
   logos: "Logo / Trusted By",
   features: "Fitur / Layanan",
+  process: "Proses / Cara Kerja",
   stats: "Statistik",
   showcase: "Showcase / Produk",
+  team: "Tim / Pembicara",
   pricing: "Pricing / Paket",
   testimonials: "Testimoni",
   faq: "FAQ",
@@ -151,12 +153,31 @@ export const SECTION_LABELS: Record<SectionId, string> = {
 export const OPTIONAL_SECTIONS: SectionId[] = [
   "logos",
   "features",
+  "process",
   "stats",
   "showcase",
+  "team",
   "pricing",
   "testimonials",
   "faq",
   "cta",
+];
+
+/** Order of section labels shown in refine help and summary. */
+export const ORDERED_SECTIONS: SectionId[] = [
+  "navbar",
+  "hero",
+  "logos",
+  "features",
+  "process",
+  "stats",
+  "showcase",
+  "team",
+  "pricing",
+  "testimonials",
+  "faq",
+  "cta",
+  "footer",
 ];
 
 export const EXAMPLE_PROMPTS: { label: string; prompt: string }[] = [
