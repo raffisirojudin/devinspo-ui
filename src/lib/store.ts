@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
-import { metaFromHeaders, type ApiRequest, type StreamMeta } from "./ai-types";
+import { ApiError, metaFromHeaders, type ApiRequest, type StreamMeta } from "./ai-types";
 import { normalizeHex } from "./colors";
 import { summaryForSpec, titleForSpec } from "./labels";
 import { parsePrompt } from "./parser";
@@ -97,6 +97,7 @@ interface WorkspaceState {
   showToast: (text: string, kind?: ToastKind) => void;
   dismissToast: () => void;
   setEngineInfo: (info: GeneratorConfig) => void;
+  refreshConfig: () => Promise<void>;
 
   // generation actions
   generate: () => Promise<void>;
@@ -140,6 +141,51 @@ function syncInputs(inputs: DesignInputs, spec: DesignSpec): DesignInputs {
   };
 }
 
+interface ConfigResponse {
+  engine?: string;
+  configured?: boolean;
+  available?: boolean;
+  unlocked?: boolean;
+  provider?: string | null;
+  model?: string | null;
+  providers?: { label: string; model: string }[];
+  quota?: GeneratorConfig["quota"];
+  quotaExhausted?: boolean;
+  reason?: string | null;
+  expiresAt?: number | null;
+}
+
+function configFromResponse(data: ConfigResponse): GeneratorConfig {
+  return {
+    engine: data.engine === "ai" && data.unlocked ? "ai" : "local",
+    provider: data.unlocked ? (data.provider ?? null) : null,
+    model: data.unlocked ? (data.model ?? null) : null,
+    configured: Boolean(data.configured),
+    available: Boolean(data.available),
+    unlocked: Boolean(data.unlocked),
+    providers: data.unlocked ? (data.providers ?? []) : [],
+    quota: data.unlocked ? (data.quota ?? null) : null,
+    quotaExhausted: Boolean(data.quotaExhausted),
+    reason: data.reason ?? null,
+    expiresAt: data.expiresAt ?? null,
+  };
+}
+
+function aiReasonMessage(reason: string | null): string | null {
+  switch (reason) {
+    case "locked":
+      return "Mode AI terkunci — desain dibuat dengan mesin lokal. Buka Mode AI lewat badge di kanan atas.";
+    case "quota":
+      return "Kuota AI hari ini sudah habis — desain dibuat dengan mesin lokal.";
+    case "unavailable":
+      return "Layanan AI sedang tidak tersedia — desain dibuat dengan mesin lokal.";
+    case "failed":
+      return "Mesin AI gagal merespons — desain dibuat dengan mesin lokal.";
+    default:
+      return null;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Streaming client                                                    */
 /* ------------------------------------------------------------------ */
@@ -162,13 +208,15 @@ async function fetchCode(payload: ApiRequest, onChunk?: (acc: string) => void): 
   }
   if (!res.ok) {
     let message = `Permintaan gagal (HTTP ${res.status}).`;
+    let code: string | null = null;
     try {
-      const data = (await res.json()) as { error?: string };
+      const data = (await res.json()) as { error?: string; code?: string };
       if (data?.error) message = data.error;
+      if (typeof data?.code === "string") code = data.code;
     } catch {
       // response was not JSON
     }
-    throw new Error(message);
+    throw new ApiError(message, res.status, code);
   }
   const meta = metaFromHeaders(res.headers);
   let text = "";
@@ -322,6 +370,26 @@ export const useWorkspace = create<WorkspaceState>()(
         showToast: toast,
         dismissToast: () => set({ toast: null }),
         setEngineInfo: (engineInfo) => set({ engineInfo }),
+        refreshConfig: async () => {
+          try {
+            const res = await fetch("/api/config", { cache: "no-store" });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = (await res.json()) as ConfigResponse;
+            set({ engineInfo: configFromResponse(data) });
+          } catch {
+            set((state) => ({
+              engineInfo: state.engineInfo ?? {
+                engine: "local",
+                provider: null,
+                model: null,
+                configured: false,
+                available: false,
+                unlocked: false,
+                reason: "unavailable",
+              },
+            }));
+          }
+        },
 
         /* ---------------- generate ---------------- */
 
@@ -349,7 +417,8 @@ export const useWorkspace = create<WorkspaceState>()(
             let result: StreamResult;
             try {
               result = await fetchCode({ mode: "generate", engine: "auto", inputs, locked }, onChunk);
-            } catch {
+            } catch (err) {
+              if (err instanceof ApiError && err.status >= 400 && err.status < 500) throw err;
               // The AI stream may have died mid-flight: rebuild with the local engine.
               set({ streamText: "" });
               result = await fetchCode({ mode: "generate", engine: "local", inputs, locked }, onChunk);
@@ -424,11 +493,24 @@ export const useWorkspace = create<WorkspaceState>()(
               jsxErrorFor: null,
             });
 
+            const previousInfo = get().engineInfo;
             if (meta.engine === "ai") {
-              get().setEngineInfo({ engine: "ai", provider: meta.provider, model: meta.model });
+              get().setEngineInfo({
+                ...(previousInfo ?? { engine: "ai", provider: null, model: null }),
+                engine: "ai",
+                provider: meta.provider,
+                model: meta.model,
+                unlocked: true,
+                available: true,
+              });
+              void get().refreshConfig();
             }
-            if (meta.fallback) {
-              toast("Mesin AI gagal merespons — desain dibuat dengan mesin lokal.", "info");
+            const reasonNote = aiReasonMessage(meta.engine === "local" ? meta.aiReason : null);
+            if (meta.engine === "local" && (meta.aiReason === "locked" || meta.aiReason === "quota")) {
+              void get().refreshConfig();
+            }
+            if (reasonNote) {
+              toast(reasonNote, "info");
             } else if (meta.engine === "ai") {
               toast(`Desain dibuat dengan AI${meta.provider ? ` (${meta.provider})` : ""}.`, "success");
             } else {
@@ -493,7 +575,8 @@ export const useWorkspace = create<WorkspaceState>()(
                 },
                 onChunk,
               );
-            } catch {
+            } catch (err) {
+              if (err instanceof ApiError && err.status >= 400 && err.status < 500) throw err;
               set({ streamText: "" });
               result = await fetchCode(localPayload, onChunk);
               toast("Koneksi AI terputus — revisi diproses dengan mesin lokal.", "info");
@@ -507,6 +590,11 @@ export const useWorkspace = create<WorkspaceState>()(
             }
 
             const meta = result.meta;
+            const reasonNote = aiReasonMessage(meta.engine === "local" ? meta.aiReason : null);
+            if (reasonNote) toast(reasonNote, "info");
+            if (meta.engine === "local" && (meta.aiReason === "locked" || meta.aiReason === "quota")) {
+              void get().refreshConfig();
+            }
             const reply = meta.reply ?? (meta.changed ? "Revisi diterapkan." : "Tidak ada perubahan spesifik yang bisa diterapkan.");
             const assistantMessage: ChatMessage = { id: makeId("a"), role: "assistant", text: reply, createdAt: Date.now() };
             const latest = get();
@@ -552,7 +640,16 @@ export const useWorkspace = create<WorkspaceState>()(
               mobileView: "result",
             });
             if (meta.engine === "ai") {
-              get().setEngineInfo({ engine: "ai", provider: meta.provider, model: meta.model });
+              const previousInfo = get().engineInfo;
+              get().setEngineInfo({
+                ...(previousInfo ?? { engine: "ai", provider: null, model: null }),
+                engine: "ai",
+                provider: meta.provider,
+                model: meta.model,
+                unlocked: true,
+                available: true,
+              });
+              void get().refreshConfig();
             }
           } catch (err) {
             const message = toMessage(err) || "Gagal menerapkan revisi.";
@@ -618,6 +715,10 @@ export const useWorkspace = create<WorkspaceState>()(
               });
             } catch (err) {
               if (primaryEngine !== "ai" || !spec) throw err;
+              if (err instanceof ApiError && (err.code === "AI_LOCKED" || err.code === "AI_QUOTA_EXCEEDED")) {
+                toast("AI tidak tersedia untuk konversi React — memakai generator lokal.", "info");
+                void get().refreshConfig();
+              }
               result = await fetchCode(localPayload);
             }
             if (

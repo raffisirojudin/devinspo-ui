@@ -16,7 +16,7 @@ export default function Workspace() {
   const mobileView = useWorkspace((s) => s.mobileView);
   const setMobileView = useWorkspace((s) => s.setMobileView);
   const drawer = useWorkspace((s) => s.drawer);
-  const setEngineInfo = useWorkspace((s) => s.setEngineInfo);
+  const refreshConfig = useWorkspace((s) => s.refreshConfig);
   const undo = useWorkspace((s) => s.undo);
   const redo = useWorkspace((s) => s.redo);
   const versionCount = useWorkspace((s) => s.versions.length);
@@ -32,28 +32,10 @@ export default function Workspace() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  /* Detect the active generator engine (AI provider vs. built-in local engine). */
+  /* Detect the active generator engine and AI gate status. */
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch("/api/config", { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = (await res.json()) as { engine?: string; provider?: string | null; model?: string | null };
-        if (cancelled) return;
-        setEngineInfo({
-          engine: data.engine === "ai" ? "ai" : "local",
-          provider: data.provider ?? null,
-          model: data.model ?? null,
-        });
-      } catch {
-        if (!cancelled) setEngineInfo({ engine: "local", provider: null, model: null });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [setEngineInfo]);
+    void refreshConfig();
+  }, [refreshConfig]);
 
   /* First visit on small screens: open the prompt panel instead of the empty canvas. */
   useEffect(() => {

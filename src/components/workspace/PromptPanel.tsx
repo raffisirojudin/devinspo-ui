@@ -451,8 +451,12 @@ export default function PromptPanel() {
         </button>
         <p className="mt-2 text-center text-[11px] text-zinc-500">
           {engineInfo?.engine === "ai"
-            ? `Ditenagai ${engineInfo.provider ?? "AI"}${engineInfo.model ? ` · ${engineInfo.model}` : ""}`
-            : "Mesin lokal aktif — tanpa API key, generator bawaan siap dipakai."}
+            ? engineInfo.quotaExhausted
+              ? `AI ${engineInfo.provider ?? ""} siap · kuota harian habis, permintaan berikutnya memakai mesin lokal`
+              : `Ditenagai ${engineInfo.provider ?? "AI"}${engineInfo.model ? ` · ${engineInfo.model}` : ""}`
+            : engineInfo?.available && !engineInfo.unlocked
+              ? "Mesin lokal aktif · Mode AI terkunci — buka lewat badge di kanan atas."
+              : "Mesin lokal aktif — generator bawaan siap dipakai."}
         </p>
       </div>
     </div>

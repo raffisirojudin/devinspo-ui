@@ -2,7 +2,7 @@
 
 Platform inspirasi desain sekaligus generator landing page: tulis brief dalam bahasa sehari-hari, pilih gaya/kategori/palet, lihat **live preview** di iframe tersandbox, lalu salin atau unduh kodenya sebagai **HTML + Tailwind CSS (CDN)** atau **React JSX**.
 
-> Berjalan **tanpa API key**. Generator lokal bawaan langsung menghasilkan landing page lengkap; integrasi AI (OpenAI/OpenAI-compatible, Gemini, Anthropic) bersifat opsional dan otomatis fallback ke mesin lokal jika gagal.
+> Berjalan **tanpa API key**. Generator lokal bawaan langsung menghasilkan landing page lengkap. **Mode AI** (Gemini → Groq → fallback lokal) bersifat opsional, dilindungi password, dibatasi kuota harian, dan otomatis kembali ke mesin lokal jika gagal atau terkunci.
 
 ## Fitur
 
@@ -16,6 +16,7 @@ Platform inspirasi desain sekaligus generator landing page: tulis brief dalam ba
 - **Copy & Download** — salin/unduh `.html` atau `.jsx` sesuai tab & format yang aktif.
 - **Galeri inspirasi lokal** — simpan desain favorit (maks. 12) ke `localStorage`, muat kembali ke kanvas, atau hapus.
 - **Persistensi** — input, riwayat versi, chat, galeri, dan preferensi viewport tersimpan di browser.
+- **Mode AI aman (opsional)** — dibuka dengan password lewat badge di kanan atas; sesi cookie HttpOnly + Secure + SameSite=Strict bertanda tangan HMAC, rate limit login per IP, kuota harian per sesi/IP/global di Upstash Redis, failover provider otomatis, dan fallback ke mesin lokal saat terkunci, kuota habis, atau AI gagal.
 
 ## Menjalankan
 
@@ -38,20 +39,80 @@ npm run lint
 npx tsc --noEmit
 ```
 
-## Integrasi AI (opsional)
+## Mode AI aman (opsional)
 
-Salin `.env.example` menjadi `.env.local`, lalu isi salah satu provider:
+Mode AI **fail-closed**: bila `AI_ACCESS_PASSWORD_HASH` (atau `AI_ACCESS_PASSWORD`), `AUTH_SECRET` (min. 16 karakter), atau kredensial Upstash Redis belum lengkap, mode AI tidak tersedia dan generator lokal tetap berjalan normal. Tidak ada dependency tambahan — Redis diakses lewat REST `fetch` dan provider AI lewat `fetch` streaming.
 
-| Provider | Variabel wajib | Opsional |
+### Rantai provider (default `AI_PROVIDER=auto`)
+
+1. **Google Gemini** (utama) — `GEMINI_API_KEY`, model default `gemini-3.5-flash-lite`
+2. **Groq** (failover pertama) — `GROQ_API_KEY`, model default `openai/gpt-oss-120b`
+3. **OpenAI / OpenAI-compatible** (opsional) — `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL`
+4. **Anthropic** (opsional) — `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`
+5. **Mesin lokal** (fallback terakhir)
+
+`AI_PROVIDER=gemini|groq|openai|openai-compatible|anthropic|local` mengunci ke satu provider tertentu; `DISABLE_AI=1` memaksa mesin lokal.
+
+### Variabel lingkungan penting
+
+| Variabel | Fungsi | Default |
 | --- | --- | --- |
-| OpenAI | `OPENAI_API_KEY` | `OPENAI_MODEL` (default `gpt-4.1-mini`) |
-| OpenAI-compatible (OpenRouter, Groq, DeepSeek, dll.) | `OPENAI_API_KEY`, `OPENAI_BASE_URL` | `OPENAI_MODEL` |
-| Google Gemini | `GEMINI_API_KEY` atau `GOOGLE_API_KEY` | `GEMINI_MODEL`, `GEMINI_MAX_TOKENS` |
-| Anthropic | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL`, `ANTHROPIC_MAX_TOKENS` |
+| `AI_ACCESS_PASSWORD_HASH` | Hash scrypt password akses AI (disarankan) | — |
+| `AI_ACCESS_PASSWORD` | Alternatif plaintext (hanya untuk uji lokal) | — |
+| `AUTH_SECRET` | Kunci HMAC cookie sesi AI, min. 16 karakter | — |
+| `AI_SESSION_TTL_HOURS` | Lama sesi AI | `8` |
+| `AI_SESSION_VERSION` | Ubah nilai untuk mencabut semua sesi sekaligus | `1` |
+| `AI_LOGIN_MAX_ATTEMPTS` / `AI_LOGIN_WINDOW_MINUTES` | Rate limit percobaan login per IP | `5` / `15` |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Kuota & rate limit (kompatibel `KV_REST_API_URL` / `KV_REST_API_TOKEN`) | — |
+| `AI_DAILY_GLOBAL_LIMIT` / `AI_DAILY_IP_LIMIT` / `AI_DAILY_SESSION_LIMIT` | Plafon harian (UTC) | `60` / `15` / `10` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_MAX_TOKENS` | Provider utama | model `gemini-3.5-flash-lite`, `8192` token |
+| `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_MAX_TOKENS` | Provider failover | model `openai/gpt-oss-120b`, `4096` token |
+| `AI_REQUEST_TIMEOUT_MS` | Timeout satu panggilan provider | `60000` |
 
-Kontrol tambahan: `AI_PROVIDER=auto|openai|openai-compatible|gemini|anthropic` dan `DISABLE_AI=1` untuk memaksa mesin lokal.
+### Perilaku saat dipakai
 
-Badge di pojok kanan atas menampilkan mesin aktif (`Mesin Lokal` atau `AI · <model>`). Jika AI gagal saat koneksi, limit, atau mengembalikan kode tidak lengkap, permintaan otomatis diulang memakai generator lokal dan pengguna mendapat notifikasi.
+- Klik badge di pojok kanan atas untuk membuka dialog password. Setelah benar, badge berubah menjadi `AI · <model>` dan dialog menampilkan provider cadangan serta pemakaian kuota sesi/IP/global.
+- `engine: "auto"` (default UI) otomatis memakai mesin lokal saat AI terkunci, kuota habis, belum dikonfigurasi, atau semua provider gagal; alasan dikirim lewat header `X-AI-Reason` (`locked`, `quota`, `unavailable`, `not_configured`, `failed`) dan ditampilkan sebagai toast.
+- `engine: "ai"` eksplisit mengembalikan error JSON ber-`code`: `AI_LOCKED` (401), `AI_NOT_CONFIGURED` (503), `AI_UNAVAILABLE` (503), `AI_QUOTA_EXCEEDED` (429, plus `scope`), `AI_FAILED` (502), atau `INVALID_INPUT` (400).
+- Kuota direservasi atomik sebelum memanggil AI dan di-refund bila semua provider gagal sebelum stream dimulai.
+- `X-AI-Quota-Scope` (`session` / `ip` / `global`) menyertai fallback karena kuota.
+
+### Setup lokal
+
+```bash
+# 1. Buat hash password (min. 12 karakter, disarankan 16+)
+npm run hash-password -- "password-panjang-anda"
+
+# 2. Salin .env.example -> .env.local lalu isi:
+#    AI_ACCESS_PASSWORD_HASH, AUTH_SECRET (mis. openssl rand -base64 48),
+#    GEMINI_API_KEY, GROQ_API_KEY, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN
+
+# 3. Jalankan
+npm run dev
+```
+
+### Panduan mengisi kredensial di Vercel (produksi)
+
+1. **Google Gemini (utama):** buka Google AI Studio → *Get API key* → buat API key → salin ke `GEMINI_API_KEY` (project Vercel: Settings → Environment Variables → tab **Production**).
+2. **Groq (failover):** buka console.groq.com → *API Keys* → buat key → salin ke `GROQ_API_KEY`.
+3. **Password Mode AI:** jalankan `npm run hash-password -- "password-panjang-anda"` di komputer. Salin satu baris `scrypt:...` hasilnya ke `AI_ACCESS_PASSWORD_HASH`. Jangan pernah mengisi `AI_ACCESS_PASSWORD` plaintext di produksi.
+4. **Sesi cookie:** buat string acak minimal 16 karakter (disarankan 32+ byte) dengan `openssl rand -base64 48` → isi `AUTH_SECRET`.
+5. **Upstash Redis (kuota & rate limit):** buat database gratis di console.upstash.com (atau lewat Vercel Marketplace → Upstash Redis) → salin `UPSTASH_REDIS_REST_URL` dan `UPSTASH_REDIS_REST_TOKEN`. Jika memakai integrasi Vercel, variabel `KV_REST_API_URL` / `KV_REST_API_TOKEN` juga didukung.
+6. **(Opsional)** atur `AI_PROVIDER=auto`, `AI_DAILY_GLOBAL_LIMIT`, `AI_DAILY_IP_LIMIT`, `AI_DAILY_SESSION_LIMIT`, `AI_LOGIN_MAX_ATTEMPTS`, `GEMINI_MODEL`, `GROQ_MODEL` sesuai kuota free tier Anda.
+7. **Redeploy wajib:** env baru tidak aktif pada deployment lama. Jalankan **Redeploy** pada deployment terakhir (atau `vercel --prod`), atau lewat CLI:
+   ```bash
+   npx vercel env add GEMINI_API_KEY production
+   npx vercel env add GROQ_API_KEY production
+   npx vercel env add AI_ACCESS_PASSWORD_HASH production
+   npx vercel env add AUTH_SECRET production
+   npx vercel env add UPSTASH_REDIS_REST_URL production
+   npx vercel env add UPSTASH_REDIS_REST_TOKEN production
+   npx vercel --prod
+   ```
+8. **Verifikasi:** buka `https://devinspo-ui.vercel.app/api/config`. Jika semua env terisi, hasilnya memuat `"configured": true, "available": true, "unlocked": false, "reason": "locked"` (provider tidak dibocorkan saat terkunci). Buka aplikasi → klik badge **Buka Mode AI** → masukkan password → badge berubah menjadi `AI · <model>` dan generate memakai AI.
+9. **Amankan biaya:** pada Google AI Studio / Google Cloud dan Groq pastikan memakai key free tier tanpa billing; pasang hard spend limit / budget alert bila billing aktif. Untuk mencabut semua sesi AI yang beredar, ubah `AI_SESSION_VERSION` lalu redeploy.
+
+> Catatan free tier: data free tier Gemini dapat digunakan Google untuk meningkatkan produk dan kuota model dapat berubah; Groq free tier memiliki batas RPM/RPD. Plafon kuota aplikasi (`AI_DAILY_*`) melindungi agar pemakaian tidak melampaui kuota gratis.
 
 ## Arsitektur singkat
 
@@ -62,19 +123,26 @@ src/
 │  ├─ layout.tsx               # font (Inter, Space Grotesk, JetBrains Mono) + metadata
 │  ├─ globals.css              # Tailwind v4 + tema gelap + token Prism + animasi
 │  └─ api/
-│     ├─ config/route.ts       # GET: mesin aktif (ai/local, provider, model)
-│     └─ generate/route.ts     # POST: generate | refine | convert (streaming teks + metadata di header)
-├─ components/workspace/       # TopBar, PromptPanel, ResultPanel, PreviewPane, CodePane,
+│     ├─ config/route.ts       # GET: status mode AI (available/unlocked/quota, provider hanya saat terbuka)
+│     ├─ generate/route.ts     # POST: generate | refine | convert (gate, kuota, failover, streaming)
+│     └─ ai/
+│        ├─ unlock/route.ts    # POST: verifikasi password + rate limit + set cookie sesi HMAC
+│        └─ lock/route.ts      # POST: hapus cookie sesi AI
+├─ components/workspace/       # TopBar, AiAccessDialog, PromptPanel, ResultPanel, PreviewPane, CodePane,
 │                              # RefineBar, HistoryDrawer, GalleryDrawer, Toast, Drawer, ui
 ├─ lib/
 │  ├─ types.ts / presets.ts / labels.ts / colors.ts
 │  ├─ parser.ts                # parsePrompt -> DesignSpec, applyRefine(spec, instruksi)
 │  ├─ generator/               # mesin lokal: VNode tree -> HTML (Tailwind CDN) + JSX
 │  ├─ prompt.ts                # system prompt & builder untuk mode AI, extractCode, isCompleteCode
-│  ├─ ai.ts / ai-types.ts      # konfigurasi provider & streaming SSE + parser metadata
+│  ├─ ai.ts                    # provider registry, streaming SSE, redaksi secret
+│  ├─ ai-security.ts           # hash password scrypt, cookie sesi HMAC, gate state, IP hash
+│  ├─ ai-store.ts              # kuota harian + rate limit login via Upstash REST (Lua atomik)
+│  ├─ ai-types.ts              # ApiError, parser metadata header stream
 │  ├─ store.ts                 # Zustand + persist: inputs, locks, versions, chat, gallery, streaming
 │  └─ highlight.ts / clipboard.ts / download.ts / format.ts / cx.ts
 ├─ types/                      # deklarasi modul komponen Prism
+scripts/hash-ai-password.mjs   # generator AI_ACCESS_PASSWORD_HASH (npm run hash-password -- "...")
 scripts/preview-generate.ts    # utilitas QA: hasilkan sampel HTML ke /tmp (npx tsx scripts/preview-generate.ts)
 ```
 
@@ -87,7 +155,8 @@ Respons berupa **stream teks** (`text/plain`) berisi kode final (tanpa penjelasa
 - `X-Engine` (`local` / `ai`), `X-Provider`, `X-Model`, `X-Format` (`html` / `jsx`)
 - `X-Design-Spec` (JSON `DesignSpec`), `X-Design-Title`
 - `X-Refine-Reply`, `X-Refine-Changed` (`0` bila tidak ada perubahan)
-- `X-Fallback` (`1` bila AI gagal dan memakai mesin lokal)
+- `X-Fallback` (`1` bila AI gagal dan memakai mesin lokal), `X-AI-Reason`, `X-AI-Quota-Scope`
+- Error JSON: `{ error, code?, scope?, attemptsRemaining?, retryAfterSeconds? }` dengan `Cache-Control: no-store`
 
 ### Mesin lokal
 

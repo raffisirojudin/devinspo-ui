@@ -92,8 +92,30 @@ export interface ChatMessage {
   createdAt: number;
 }
 
+export interface AiQuotaBucket {
+  used: number;
+  limit: number;
+}
+
+export interface AiQuotaInfo {
+  session: AiQuotaBucket;
+  ip: AiQuotaBucket;
+  global: AiQuotaBucket;
+}
+
 export interface GeneratorConfig {
   engine: Engine;
   provider: string | null;
   model: string | null;
+  /** True when at least one AI provider is configured on the server. */
+  configured?: boolean;
+  /** True when AI is configured, the gate is ready, and the password is not needed to know it exists. */
+  available?: boolean;
+  /** True when the current browser holds a valid AI session cookie. */
+  unlocked?: boolean;
+  providers?: { label: string; model: string }[];
+  quota?: AiQuotaInfo | null;
+  quotaExhausted?: boolean;
+  reason?: string | null;
+  expiresAt?: number | null;
 }

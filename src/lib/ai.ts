@@ -6,6 +6,8 @@ export interface ServerAiConfig {
   model: string;
   apiKey: string;
   baseUrl?: string;
+  maxTokens: number;
+  timeoutMs: number;
 }
 
 function providerLabel(provider: AiProvider): string {
@@ -25,6 +27,14 @@ function env(name: string): string {
   return (process.env[name] ?? "").trim();
 }
 
+function envInt(name: string, fallback: number, min: number, max: number): number {
+  const raw = env(name);
+  if (!raw) return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(value)));
+}
+
 function isDisabled(): boolean {
   const disable = env("DISABLE_AI").toLowerCase();
   if (["1", "true", "yes", "on"].includes(disable)) return true;
@@ -32,69 +42,115 @@ function isDisabled(): boolean {
   return ["local", "off", "none", "disabled"].includes(pref);
 }
 
+/* ------------------------------------------------------------------ */
+/* Provider registry                                                   */
+/* ------------------------------------------------------------------ */
+
+function geminiConfig(): ServerAiConfig | null {
+  const apiKey = env("GEMINI_API_KEY") || env("GOOGLE_API_KEY");
+  if (!apiKey) return null;
+  return {
+    provider: "gemini",
+    label: providerLabel("gemini"),
+    model: env("GEMINI_MODEL") || "gemini-3.5-flash-lite",
+    apiKey,
+    baseUrl: env("GEMINI_BASE_URL") || undefined,
+    maxTokens: envInt("GEMINI_MAX_TOKENS", 8192, 256, 65536),
+    timeoutMs: envInt("AI_REQUEST_TIMEOUT_MS", 60000, 5000, 120000),
+  };
+}
+
+function groqConfig(): ServerAiConfig | null {
+  const apiKey = env("GROQ_API_KEY");
+  if (!apiKey) return null;
+  return {
+    provider: "openai-compatible",
+    label: "Groq",
+    model: env("GROQ_MODEL") || "openai/gpt-oss-120b",
+    apiKey,
+    baseUrl: env("GROQ_BASE_URL") || "https://api.groq.com/openai/v1",
+    maxTokens: envInt("GROQ_MAX_TOKENS", 4096, 256, 65536),
+    timeoutMs: envInt("AI_REQUEST_TIMEOUT_MS", 60000, 5000, 120000),
+  };
+}
+
+function openAiConfig(): ServerAiConfig | null {
+  const apiKey = env("OPENAI_API_KEY");
+  if (!apiKey) return null;
+  const baseUrl = env("OPENAI_BASE_URL");
+  return {
+    provider: baseUrl ? "openai-compatible" : "openai",
+    label: providerLabel(baseUrl ? "openai-compatible" : "openai"),
+    model: env("OPENAI_MODEL") || "gpt-4.1-mini",
+    apiKey,
+    baseUrl: baseUrl || undefined,
+    maxTokens: envInt("OPENAI_MAX_TOKENS", 6000, 256, 65536),
+    timeoutMs: envInt("AI_REQUEST_TIMEOUT_MS", 60000, 5000, 120000),
+  };
+}
+
+function anthropicConfig(): ServerAiConfig | null {
+  const apiKey = env("ANTHROPIC_API_KEY");
+  if (!apiKey) return null;
+  return {
+    provider: "anthropic",
+    label: providerLabel("anthropic"),
+    model: env("ANTHROPIC_MODEL") || "claude-haiku-4-5",
+    apiKey,
+    maxTokens: envInt("ANTHROPIC_MAX_TOKENS", 8192, 256, 65536),
+    timeoutMs: envInt("AI_REQUEST_TIMEOUT_MS", 60000, 5000, 120000),
+  };
+}
+
 /**
- * Resolve the AI provider from environment variables. Returns null when no
- * provider is configured, in which case callers must use the local engine.
+ * Resolve every configured AI provider. In `auto` mode the order is the
+ * recommended failover chain: Gemini -> Groq -> OpenAI(-compatible) -> Anthropic.
+ * An explicit `AI_PROVIDER` restricts the chain to that single provider.
  */
-export function getServerAiConfig(): ServerAiConfig | null {
-  if (isDisabled()) return null;
+export function getServerAiConfigs(): ServerAiConfig[] {
+  if (isDisabled()) return [];
 
-  const openaiKey = env("OPENAI_API_KEY");
-  const openaiBase = env("OPENAI_BASE_URL");
-  const geminiKey = env("GEMINI_API_KEY") || env("GOOGLE_API_KEY");
-  const anthropicKey = env("ANTHROPIC_API_KEY");
-
-  const openai: ServerAiConfig | null = openaiKey
-    ? {
-        provider: openaiBase ? "openai-compatible" : "openai",
-        label: providerLabel(openaiBase ? "openai-compatible" : "openai"),
-        model: env("OPENAI_MODEL") || "gpt-4.1-mini",
-        apiKey: openaiKey,
-        baseUrl: openaiBase || undefined,
-      }
-    : null;
-  const gemini: ServerAiConfig | null = geminiKey
-    ? {
-        provider: "gemini",
-        label: providerLabel("gemini"),
-        model: env("GEMINI_MODEL") || "gemini-2.5-flash",
-        apiKey: geminiKey,
-      }
-    : null;
-  const anthropic: ServerAiConfig | null = anthropicKey
-    ? {
-        provider: "anthropic",
-        label: providerLabel("anthropic"),
-        model: env("ANTHROPIC_MODEL") || "claude-haiku-4-5",
-        apiKey: anthropicKey,
-      }
-    : null;
-
+  const all = [geminiConfig(), groqConfig(), openAiConfig(), anthropicConfig()].filter(
+    (cfg): cfg is ServerAiConfig => cfg !== null,
+  );
   const pref = env("AI_PROVIDER").toLowerCase();
-  if (pref && pref !== "auto") {
-    switch (pref) {
-      case "openai":
-        return openai;
-      case "openai-compatible":
-      case "compatible":
-      case "custom":
-      case "openrouter":
-      case "groq":
-      case "together":
-      case "deepseek":
-        return openai;
-      case "gemini":
-      case "google":
-        return gemini;
-      case "anthropic":
-      case "claude":
-        return anthropic;
-      default:
-        return null;
-    }
-  }
+  if (!pref || pref === "auto") return all;
 
-  return openai ?? gemini ?? anthropic;
+  switch (pref) {
+    case "gemini":
+    case "google":
+      return all.filter((cfg) => cfg.label === providerLabel("gemini"));
+    case "groq":
+      return all.filter((cfg) => cfg.label === "Groq");
+    case "openai":
+    case "openai-compatible":
+    case "compatible":
+    case "custom":
+    case "openrouter":
+    case "together":
+    case "deepseek":
+      return all.filter((cfg) => cfg.provider === "openai" || cfg.provider === "openai-compatible")
+        .filter((cfg) => cfg.label !== "Groq");
+    case "anthropic":
+    case "claude":
+      return all.filter((cfg) => cfg.provider === "anthropic");
+    default:
+      return [];
+  }
+}
+
+/** First configured provider (kept for callers that only need a quick check). */
+export function getServerAiConfig(): ServerAiConfig | null {
+  return getServerAiConfigs()[0] ?? null;
+}
+
+/** Remove API keys from log/error strings before they are written anywhere. */
+export function redactSecrets(message: string, configs: ServerAiConfig[]): string {
+  let out = message;
+  for (const cfg of configs) {
+    if (cfg.apiKey) out = out.split(cfg.apiKey).join("[redacted]");
+  }
+  return out.replace(/([?&]key=)[^&\s]+/gi, "$1[redacted]");
 }
 
 /* ------------------------------------------------------------------ */
@@ -113,6 +169,19 @@ async function readError(res: Response): Promise<string> {
     return trimmed.slice(0, 400);
   } catch {
     return "";
+  }
+}
+
+async function providerFetch(
+  cfg: ServerAiConfig,
+  url: string,
+  init: RequestInit,
+): Promise<Response> {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(cfg.timeoutMs) });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(`${cfg.label} koneksi gagal atau timeout (${detail})`);
   }
 }
 
@@ -169,7 +238,7 @@ async function* openAiStream(
   user: string,
   temperature?: number,
 ): AsyncGenerator<string> {
-  const res = await fetch(chatCompletionsUrl(cfg.baseUrl), {
+  const res = await providerFetch(cfg, chatCompletionsUrl(cfg.baseUrl), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -179,6 +248,7 @@ async function* openAiStream(
       model: cfg.model,
       stream: true,
       temperature: temperature ?? 0.7,
+      max_tokens: cfg.maxTokens,
       messages: [
         { role: "system", content: system },
         { role: "user", content: user },
@@ -210,14 +280,14 @@ async function* geminiStream(
   user: string,
   temperature?: number,
 ): AsyncGenerator<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    cfg.model,
-  )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(cfg.apiKey)}`;
-  const maxTokens = Number(env("GEMINI_MAX_TOKENS") || "0");
-  const generationConfig: Record<string, unknown> = { temperature: temperature ?? 0.7 };
-  if (Number.isFinite(maxTokens) && maxTokens > 0) generationConfig.maxOutputTokens = maxTokens;
+  const base = (cfg.baseUrl || "https://generativelanguage.googleapis.com").replace(/\/+$/, "").replace(/\/v1beta$/, "");
+  const url = `${base}/v1beta/models/${encodeURIComponent(cfg.model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(cfg.apiKey)}`;
+  const generationConfig: Record<string, unknown> = {
+    temperature: temperature ?? 0.7,
+    maxOutputTokens: cfg.maxTokens,
+  };
 
-  const res = await fetch(url, {
+  const res = await providerFetch(cfg, url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -253,8 +323,7 @@ async function* anthropicStream(
   user: string,
   temperature?: number,
 ): AsyncGenerator<string> {
-  const maxTokens = Number(env("ANTHROPIC_MAX_TOKENS") || "16000");
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
+  const res = await providerFetch(cfg, "https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -263,7 +332,7 @@ async function* anthropicStream(
     },
     body: JSON.stringify({
       model: cfg.model,
-      max_tokens: Number.isFinite(maxTokens) && maxTokens > 0 ? maxTokens : 16000,
+      max_tokens: cfg.maxTokens,
       temperature: temperature ?? 0.7,
       stream: true,
       system,
@@ -310,8 +379,8 @@ function providerStream(
 
 /**
  * Start an AI completion and return a readable stream of UTF-8 text deltas.
- * The first chunk is awaited before returning so connection / auth errors can
- * be caught by the caller and turned into a local-engine fallback.
+ * The first chunk is awaited before returning so connection / auth / rate-limit
+ * errors can be caught by the caller and failed over to the next provider.
  */
 export async function streamAiText(
   cfg: ServerAiConfig,

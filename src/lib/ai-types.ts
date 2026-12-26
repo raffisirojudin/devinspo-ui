@@ -33,6 +33,19 @@ export interface ConvertRequest {
 
 export type ApiRequest = GenerateRequest | RefineRequest | ConvertRequest;
 
+/** Machine-readable error thrown for non-2xx /api responses. */
+export class ApiError extends Error {
+  status: number;
+  code: string | null;
+
+  constructor(message: string, status: number, code: string | null = null) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 /** Response headers sent by /api/generate (all values are URL-encoded strings). */
 export interface StreamMeta {
   engine: Engine;
@@ -44,6 +57,8 @@ export interface StreamMeta {
   reply: string | null;
   changed: boolean;
   fallback: boolean;
+  /** Why a request intended for AI was served by the local engine. */
+  aiReason: string | null;
 }
 
 export function metaFromHeaders(headers: Headers): StreamMeta {
@@ -77,5 +92,6 @@ export function metaFromHeaders(headers: Headers): StreamMeta {
     reply: decode("x-refine-reply"),
     changed: headers.get("x-refine-changed") !== "0",
     fallback: headers.get("x-fallback") === "1",
+    aiReason: decode("x-ai-reason"),
   };
 }
