@@ -462,6 +462,28 @@ export function heroVisual(ctx: RenderCtx): VNode {
 }
 
 /** Decorative light-theme hero backdrop (dark themes already have a global backdrop). */
+/** Decorative motif layer chosen from the active design recipe. */
+export function motifDeco(ctx: RenderCtx): VNode | null {
+  const t = ctx.theme;
+  switch (ctx.motif) {
+    case "grid":
+      return h("div", {
+        class: cx("bg-grid motif-fade pointer-events-none absolute inset-0", t.dark ? "opacity-70" : "opacity-80"),
+      });
+    case "dots":
+      return h("div", { class: "bg-dots motif-fade pointer-events-none absolute inset-0 opacity-70" });
+    case "stripes":
+      return h("div", { class: "bg-stripes motif-fade pointer-events-none absolute inset-0 opacity-80" });
+    case "glow":
+      return h("div", {
+        class:
+          "pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,var(--brand-500),transparent_62%)] opacity-[0.16]",
+      });
+    default:
+      return null;
+  }
+}
+
 export function heroDeco(ctx: RenderCtx): VNode | null {
   const t = ctx.theme;
   if (t.style === "brutalism") {

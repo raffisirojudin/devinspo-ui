@@ -198,6 +198,9 @@ body { font-family: ${bodyStack}; }
 summary { list-style: none; }
 summary::-webkit-details-marker { display: none; }
 ::selection { background: ${rgba(primary, 0.25)}; }
+.bg-dots { background-image: radial-gradient(rgba(128, 128, 128, 0.28) 1px, transparent 1px); background-size: 22px 22px; }
+.bg-stripes { background-image: repeating-linear-gradient(135deg, rgba(128, 128, 128, 0.14) 0, rgba(128, 128, 128, 0.14) 1px, transparent 1px, transparent 14px); }
+.motif-fade { -webkit-mask-image: linear-gradient(to bottom, black, transparent 85%); mask-image: linear-gradient(to bottom, black, transparent 85%); }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
 .animate-rise { animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }

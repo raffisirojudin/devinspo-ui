@@ -2,6 +2,7 @@ import type { CategoryId, DesignSpec, SectionId } from "../types";
 import { bestTextOn, mix } from "../colors";
 import { applyBrief, extractBrief, type Brief } from "./brief";
 import { CATEGORY_DEFAULTS, CONTENT, fill, type CategoryContent } from "./content";
+import { pickRecipe, resolveRecipeVariants, type DesignRecipe, type Motif } from "./recipes";
 import { buildTheme, type Theme } from "./theme";
 import { h, type Child } from "./vnode";
 
@@ -15,6 +16,9 @@ export interface RenderCtx {
   theme: Theme;
   content: CategoryContent;
   brief: Brief;
+  /** Curated offline layout recipe chosen for this seed. */
+  recipe: DesignRecipe;
+  motif: Motif;
   brand: string;
   seed: number;
   pick<T>(arr: T[], offset?: number): T;
@@ -42,11 +46,15 @@ export function createCtx(spec: DesignSpec, options: RenderOptions = {}): Render
   const brand = spec.brandName?.trim() || CATEGORY_DEFAULTS[spec.category].brand;
   const theme = buildTheme(spec);
   const seed = spec.seed || 1;
+  const recipe = pickRecipe(seed, spec.style, spec.category);
+  const recipeVariants = resolveRecipeVariants(recipe, spec.style);
   return {
     spec,
     theme,
     content,
     brief,
+    recipe,
+    motif: recipe.motif,
     brand,
     seed,
     pick<T>(arr: T[], offset = 0): T {
@@ -55,6 +63,11 @@ export function createCtx(spec: DesignSpec, options: RenderOptions = {}): Render
     },
     variant(max: number, salt: number | string): number {
       if (max <= 1) return 0;
+      // Curated recipe preference wins over the per-section hash roll.
+      if (typeof salt === "string") {
+        const preferred = recipeVariants[salt];
+        if (preferred !== undefined && preferred < max) return preferred;
+      }
       return hashInt(seed * 733 + saltOf(salt) * 389 + 11) % max;
     },
   };

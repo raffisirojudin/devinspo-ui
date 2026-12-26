@@ -6,7 +6,7 @@ import { NAV_CTA_LABEL, SECTION_ANCHOR, initialsOf, richText, tileLook, type Ren
 import { icon } from "./icons";
 import type { Theme } from "./theme";
 import { cx, h, type VNode } from "./vnode";
-import { heroDeco, heroVisual } from "./visuals";
+import { heroDeco, heroVisual, motifDeco } from "./visuals";
 
 function has(ctx: RenderCtx, s: SectionId): boolean {
   return ctx.spec.sections.includes(s);
@@ -204,9 +204,17 @@ type HeroLayout = "split" | "reverse" | "centered" | "stacked";
 function Hero(ctx: RenderCtx): VNode {
   const t = ctx.theme;
   const { content, spec, brand } = ctx;
-  const forcedCentered = spec.category === "event" || (t.style === "glassmorphism" && spec.category === "saas");
+  const forcedCentered = spec.category === "event";
   const roll = ctx.variant(4, "hero");
-  const layout: HeroLayout = forcedCentered ? "centered" : roll === 0 ? "reverse" : roll === 3 ? "stacked" : "split";
+  const layout: HeroLayout = forcedCentered
+    ? "centered"
+    : roll === 0
+      ? "reverse"
+      : roll === 2
+        ? "centered"
+        : roll === 3
+          ? "stacked"
+          : "split";
   const centered = layout === "centered";
   const headline = spec.headline?.trim() ? spec.headline : ctx.pick(content.headlines, 7);
   const eyebrow = ctx.pick(content.heroEyebrows, 3);
@@ -291,6 +299,7 @@ function Hero(ctx: RenderCtx): VNode {
   return h(
     "section",
     { id: "top", class: cx("relative scroll-mt-24 overflow-hidden", t.sectionLayer, t.heroPadding) },
+    motifDeco(ctx),
     heroDeco(ctx),
     inner,
   );
