@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUp, LoaderCircle, MessageSquareText, Sparkles } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { formatClock } from "@/lib/format";
+import { INSPIRE_REFINE_SUGGESTIONS } from "@/lib/inspire-types";
 import { REFINE_SUGGESTIONS } from "@/lib/presets";
 import { useWorkspace } from "@/lib/store";
 
@@ -27,6 +28,9 @@ export default function RefineBar() {
   }, [chat.length, refining]);
 
   if (!current) return null;
+
+  const isInspire = !!current.inspire;
+  const suggestions = isInspire ? INSPIRE_REFINE_SUGGESTIONS : REFINE_SUGGESTIONS;
 
   const submit = (value: string) => {
     const text = value.trim();
@@ -90,7 +94,7 @@ export default function RefineBar() {
             <MessageSquareText className="h-3 w-3" />
             Saran:
           </span>
-          {REFINE_SUGGESTIONS.slice(0, 6).map((suggestion) => (
+          {suggestions.slice(0, 6).map((suggestion) => (
             <button
               key={suggestion}
               type="button"
@@ -127,9 +131,13 @@ export default function RefineBar() {
             placeholder={
               refining
                 ? "Sedang menerapkan revisi…"
-                : chat.length > 0
-                  ? "Minta revisi lanjutan…"
-                  : "Minta revisi, mis. “perbesar hero” atau “ganti warna ke biru”"
+                : isInspire
+                  ? chat.length > 0
+                    ? "Minta revisi lanjutan…"
+                    : "Mis. “ganti warna ke biru”, “tambah FAQ”, atau “ganti font ke modern”"
+                  : chat.length > 0
+                    ? "Minta revisi lanjutan…"
+                    : "Minta revisi, mis. “perbesar hero” atau “ganti warna ke biru”"
             }
             aria-label="Instruksi revisi desain"
             spellCheck={false}

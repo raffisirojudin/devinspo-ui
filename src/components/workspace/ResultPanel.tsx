@@ -10,6 +10,7 @@ import {
   Download,
   Eye,
   History,
+  Layers,
   LoaderCircle,
   Redo2,
   Undo2,
@@ -158,6 +159,15 @@ export default function ResultPanel() {
           {current && (
             <>
               <EngineTag engine={current.engine} />
+              {current.inspire && (
+                <span
+                  title="Desain diedit lewat Mode Inspirasi"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-violet-400/25 bg-violet-500/[0.12] px-2 py-0.5 text-[10px] font-semibold text-violet-100"
+                >
+                  <Layers className="h-2.5 w-2.5" />
+                  Mode Inspirasi
+                </span>
+              )}
               <span className="truncate text-[12px] text-zinc-400" title={current.title}>
                 {current.title}
               </span>

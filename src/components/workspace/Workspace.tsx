@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { Eye, SquarePen } from "lucide-react";
+import { Eye, Layers, SquarePen } from "lucide-react";
 import { cx } from "@/lib/cx";
 import { useWorkspace } from "@/lib/store";
 import GalleryDrawer from "./GalleryDrawer";
 import HistoryDrawer from "./HistoryDrawer";
-import PromptPanel from "./PromptPanel";
 import ResultPanel from "./ResultPanel";
+import SidePanel from "./SidePanel";
 import Toast from "./Toast";
 import TopBar from "./TopBar";
 
@@ -16,6 +16,7 @@ export default function Workspace() {
   const mobileView = useWorkspace((s) => s.mobileView);
   const setMobileView = useWorkspace((s) => s.setMobileView);
   const drawer = useWorkspace((s) => s.drawer);
+  const panelMode = useWorkspace((s) => s.panelMode);
   const refreshConfig = useWorkspace((s) => s.refreshConfig);
   const undo = useWorkspace((s) => s.undo);
   const redo = useWorkspace((s) => s.redo);
@@ -93,8 +94,8 @@ export default function Workspace() {
             mobileView === "prompt" ? "bg-white/[0.09] text-white" : "text-zinc-500 hover:text-zinc-200",
           )}
         >
-          <SquarePen className="h-3.5 w-3.5" />
-          Prompt
+          {panelMode === "inspire" ? <Layers className="h-3.5 w-3.5" /> : <SquarePen className="h-3.5 w-3.5" />}
+          {panelMode === "inspire" ? "Inspirasi" : "Prompt"}
         </button>
         <button
           type="button"
@@ -125,7 +126,7 @@ export default function Workspace() {
           )}
           aria-label="Panel prompt dan pengaturan desain"
         >
-          <PromptPanel />
+          <SidePanel />
         </aside>
 
         {/* Right: preview, code, refine */}

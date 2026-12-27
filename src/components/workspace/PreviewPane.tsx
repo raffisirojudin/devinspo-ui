@@ -1,10 +1,20 @@
 "use client";
 
-import { useState, type ComponentType } from "react";
-import { ArrowLeft, LoaderCircle, Monitor, Smartphone, Tablet, WandSparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import {
+  ArrowLeft,
+  Layers,
+  LoaderCircle,
+  Monitor,
+  MousePointerClick,
+  Smartphone,
+  Tablet,
+  WandSparkles,
+} from "lucide-react";
 import { cx } from "@/lib/cx";
 import { formatBytes } from "@/lib/format";
 import { injectPreviewGuards } from "@/lib/generator/script";
+import { injectTextEditor } from "@/lib/inspire";
 import { useWorkspace } from "@/lib/store";
 import type { DeviceId } from "@/lib/types";
 import { StyleSwatch } from "./StyleSwatch";
@@ -33,6 +43,7 @@ function BrowserDots() {
 
 function EmptyState() {
   const setMobileView = useWorkspace((s) => s.setMobileView);
+  const setPanelMode = useWorkspace((s) => s.setPanelMode);
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col items-center justify-center overflow-hidden px-6 py-10 text-center">
@@ -66,6 +77,20 @@ function EmptyState() {
         Tulis brief di panel <span className="font-semibold text-zinc-200">Prompt</span>, pilih gaya dan warna, lalu
         tekan <span className="font-semibold text-zinc-200">Generate Design</span>. Live preview dan kodenya langsung
         muncul di sini.
+      </p>
+      <p className="mt-2 max-w-md animate-fade-up text-balance text-[12.5px] leading-relaxed text-zinc-500">
+        Punya kode HTML situs open source? Buka{" "}
+        <button
+          type="button"
+          onClick={() => {
+            setPanelMode("inspire");
+            setMobileView("prompt");
+          }}
+          className="font-semibold text-violet-300 underline decoration-violet-400/40 underline-offset-2 transition hover:text-violet-200"
+        >
+          Mode Inspirasi
+        </button>{" "}
+        untuk memoles warna, bentuk, font, dan bagiannya langsung di sini.
       </p>
 
       <div className="mt-7 flex animate-fade-up items-center gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5">
@@ -227,8 +252,51 @@ export default function PreviewPane() {
   const generatingKind = useWorkspace((s) => s.generatingKind);
   const device = useWorkspace((s) => s.device);
   const setDevice = useWorkspace((s) => s.setDevice);
-  // Track which version's iframe has finished loading (Tailwind CDN + fonts) so we can cover the blank flash.
+  // Track which preview has finished loading (Tailwind CDN + fonts) so we can cover the blank flash.
   const [loadedId, setLoadedId] = useState<string | null>(null);
+  // Inline edit mode is tied to the preview key, so switching source (import/AI/history) leaves it automatically.
+  const [editMode, setEditMode] = useState<{ key: string; active: boolean }>({ key: "", active: false });
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  /* Inspirasi versions keep one iframe across visual edits so the canvas does not reload/flash. */
+  const previewKey = current ? (current.inspire ? current.inspire.sourceId : current.id) : "";
+  const canEditText = !!current?.inspire;
+  const editingSelected = editMode.active && editMode.key === previewKey;
+  const editingActive = editingSelected && canEditText && !generating;
+
+  const toggleEditMode = () => {
+    setEditMode((prev) => ({ key: previewKey, active: prev.key === previewKey ? !prev.active : true }));
+  };
+
+  // Receive inline text edits from the sandboxed preview iframe.
+  useEffect(() => {
+    if (!editingSelected) return;
+    const onMessage = (event: MessageEvent) => {
+      const iframe = iframeRef.current;
+      if (!iframe || event.source !== iframe.contentWindow) return;
+      const data = event.data as { source?: unknown; type?: unknown; original?: unknown; text?: unknown } | null;
+      if (!data || data.source !== "devinspo-inspire" || data.type !== "text-edit") return;
+      if (typeof data.original !== "string" || typeof data.text !== "string") return;
+      const state = useWorkspace.getState();
+      if (!state.versions[state.currentIndex]?.inspire) return;
+      const original = data.original.replace(/\s+/g, " ").trim();
+      const text = data.text.replace(/\s+/g, " ").trim();
+      if (!original || !text || original === text) return;
+      if (data.original.length > 400 || data.text.length > 600) {
+        state.showToast("Teks terlalu panjang untuk diedit langsung (maks. 600 karakter).", "info");
+        return;
+      }
+      state.updateInspireText(data.original, data.text);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [editingSelected]);
+
+  const previewHtml = useMemo(() => {
+    if (!current) return "";
+    const base = injectPreviewGuards(current.html);
+    return editingActive ? injectTextEditor(base) : base;
+  }, [current, editingActive]);
 
   if (!current) {
     return generating ? <GeneratingSkeleton /> : <EmptyState />;
@@ -244,7 +312,7 @@ export default function PreviewPane() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Device toggle */}
-      <div className="flex shrink-0 items-center justify-center gap-2.5 px-4 pb-1 pt-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-2.5 px-4 pb-1 pt-3">
         <div
           className="inline-flex items-center gap-0.5 rounded-xl border border-white/[0.06] bg-white/[0.03] p-1"
           role="group"
@@ -274,7 +342,33 @@ export default function PreviewPane() {
         <span className="hidden font-mono text-[10.5px] text-zinc-600 md:inline">
           {DEVICES.find((d) => d.id === device)?.hint}
         </span>
+        {canEditText && !generating && (
+          <button
+            type="button"
+            aria-pressed={editingActive}
+            onClick={toggleEditMode}
+            title="Klik teks di pratinjau untuk mengubahnya langsung"
+            className={cx(
+              "inline-flex h-[34px] items-center gap-1.5 rounded-xl border px-2.5 text-[11.5px] font-semibold transition",
+              editingActive
+                ? "border-violet-400/60 bg-violet-500/20 text-violet-50 ring-1 ring-violet-400/25"
+                : "border-white/[0.08] bg-white/[0.03] text-zinc-300 hover:border-violet-400/40 hover:bg-violet-500/10 hover:text-violet-100",
+            )}
+          >
+            <MousePointerClick className="h-3.5 w-3.5" />
+            {editingActive ? "Selesai Edit" : "Edit teks"}
+          </button>
+        )}
       </div>
+
+      {editingActive && (
+        <div className="flex shrink-0 animate-fade-in items-center justify-center px-4 pb-1">
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/25 bg-violet-500/[0.1] px-3 py-1 text-[11px] text-violet-100">
+            <Layers className="h-3 w-3" />
+            Mode edit teks aktif — klik teks di pratinjau, Enter untuk simpan, Esc untuk batal.
+          </p>
+        </div>
+      )}
 
       {/* Canvas */}
       <div className="relative min-h-0 flex-1 px-3 pb-3 pt-2 sm:px-5 sm:pb-5">
@@ -319,18 +413,19 @@ export default function PreviewPane() {
 
             <div className="relative min-h-0 flex-1 bg-white">
               <iframe
-                key={current.id}
+                key={previewKey}
+                ref={iframeRef}
                 title={`Pratinjau ${title}`}
-                srcDoc={injectPreviewGuards(current.html)}
+                srcDoc={previewHtml}
                 sandbox="allow-scripts"
                 loading="eager"
-                onLoad={() => setLoadedId(current.id)}
+                onLoad={() => setLoadedId(previewKey)}
                 className={cx(
                   "absolute inset-0 h-full w-full border-0 bg-white",
                   device === "mobile" && "rounded-b-[1.65rem]",
                 )}
               />
-              {loadedId !== current.id && (
+              {loadedId !== previewKey && (
                 <div
                   className="pointer-events-none absolute inset-0 z-10 flex animate-fade-in flex-col items-center justify-center gap-2.5 bg-[#0b0b12]"
                   role="status"

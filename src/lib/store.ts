@@ -4,6 +4,30 @@ import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { ApiError, metaFromHeaders, type ApiRequest, type StreamMeta } from "./ai-types";
 import { normalizeHex } from "./colors";
+import {
+  addInspireTextEdit,
+  analyzeInspireSource,
+  applyInspireInstruction,
+  buildInspireSpec,
+  detectInspireBlocks,
+  effectiveInspireColors,
+  inspireHtmlToJsx,
+  normalizeInspireSource,
+  renderInspireHtml,
+  stripInspireOverrides,
+} from "./inspire";
+import {
+  INSPIRE_ADD_SECTIONS,
+  INSPIRE_FONTS,
+  INSPIRE_GEOMETRIES,
+  INSPIRE_SECTION_LABELS,
+  INSPIRE_TONES,
+  type InspireAddKind,
+  type InspireFontId,
+  type InspireGeometryId,
+  type InspireState,
+  type InspireToneId,
+} from "./inspire-types";
 import { summaryForSpec, titleForSpec } from "./labels";
 import { parsePrompt } from "./parser";
 import { extractCode, isCompleteCode } from "./prompt";
@@ -37,6 +61,20 @@ export type RightTab = "preview" | "code";
 export type MobileView = "prompt" | "result";
 export type DrawerId = "history" | "gallery";
 export type GeneratingKind = "generate" | "refine" | "convert";
+export type PanelMode = "prompt" | "inspire";
+export type InspirePatch = Partial<
+  Pick<
+    InspireState,
+    | "tone"
+    | "customPrimary"
+    | "customAccent"
+    | "geometry"
+    | "font"
+    | "hiddenSections"
+    | "addedSections"
+    | "textEdits"
+  >
+>;
 
 export const DEFAULT_INPUTS: DesignInputs = {
   prompt: "",
@@ -63,8 +101,10 @@ interface WorkspaceState {
   gallery: SavedDesign[];
   device: DeviceId;
   format: OutputFormat;
+  panelMode: PanelMode;
 
   // ephemeral
+  inspireDraft: string;
   rightTab: RightTab;
   mobileView: MobileView;
   drawer: DrawerId | null;
@@ -98,10 +138,26 @@ interface WorkspaceState {
   dismissToast: () => void;
   setEngineInfo: (info: GeneratorConfig) => void;
   refreshConfig: () => Promise<void>;
+  setPanelMode: (mode: PanelMode) => void;
+  setInspireDraft: (value: string) => void;
 
   // generation actions
   generate: () => Promise<void>;
   refine: (instruction: string) => Promise<void>;
+
+  // Mode Inspirasi actions
+  importInspire: (raw: string, sourceName?: string) => boolean;
+  startInspireFromCurrent: () => boolean;
+  updateInspire: (patch: InspirePatch, summary: string) => void;
+  setInspireTone: (tone: InspireToneId) => void;
+  setInspireCustomColors: (primary: string, accent: string) => void;
+  setInspireGeometry: (geometry: InspireGeometryId) => void;
+  setInspireFont: (font: InspireFontId) => void;
+  toggleInspireSection: (key: string) => void;
+  addInspireSection: (kind: InspireAddKind) => void;
+  removeInspireSection: (id: string) => void;
+  updateInspireText: (from: string, to: string) => void;
+  clearInspireTextEdits: () => void;
   undo: () => void;
   redo: () => void;
   restoreVersion: (index: number) => void;
@@ -302,6 +358,7 @@ export const useWorkspace = create<WorkspaceState>()(
         set({
           currentIndex: index,
           inputs,
+          panelMode: version.inspire ? "inspire" : "prompt",
           jsxErrorFor: null,
           convertingJsxFor: null,
           drawer: null,
@@ -310,6 +367,52 @@ export const useWorkspace = create<WorkspaceState>()(
           rightTab: "preview",
           mobileView: "result",
         });
+      };
+
+      const makeInspireVersion = (
+        baseVersion: DesignVersion,
+        nextState: InspireState,
+        options: { summary: string; engine?: Engine; html?: string },
+      ): DesignVersion => {
+        const analysis = analyzeInspireSource(nextState.baseHtml, nextState.sourceName);
+        const colors = effectiveInspireColors(nextState, analysis);
+        return {
+          id: makeId(),
+          engine: options.engine ?? "local",
+          spec: buildInspireSpec(analysis, { state: nextState, title: baseVersion.title, colors }),
+          html: options.html ?? renderInspireHtml(nextState),
+          jsx: undefined,
+          title: baseVersion.title,
+          summary: options.summary,
+          prompt: baseVersion.prompt,
+          createdAt: Date.now(),
+          inspire: nextState,
+        };
+      };
+
+      const pushInspireVersion = (version: DesignVersion, extra?: { toastText?: string }): void => {
+        const latest = get();
+        const base = latest.versions.slice(0, latest.currentIndex + 1);
+        const versions = [...base, version].slice(-MAX_VERSIONS);
+        set({
+          versions,
+          currentIndex: versions.length - 1,
+          streamText: "",
+          convertingJsxFor: null,
+          jsxErrorFor: null,
+        });
+        if (extra?.toastText) toast(extra.toastText, "success");
+      };
+
+      const applyInspirePatch = (patch: InspirePatch, summary: string): void => {
+        const s = get();
+        if (s.generating) return;
+        const current = s.versions[s.currentIndex];
+        if (!current?.inspire) return;
+        const nextState: InspireState = { ...current.inspire, ...patch };
+        const html = renderInspireHtml(nextState);
+        if (html === current.html) return;
+        pushInspireVersion(makeInspireVersion(current, nextState, { summary, html }));
       };
 
       return {
@@ -321,7 +424,9 @@ export const useWorkspace = create<WorkspaceState>()(
         gallery: [],
         device: "desktop",
         format: "html",
+        panelMode: "prompt",
 
+        inspireDraft: "",
         rightTab: "preview",
         mobileView: "result",
         drawer: null,
@@ -364,6 +469,8 @@ export const useWorkspace = create<WorkspaceState>()(
 
         setDevice: (device) => set({ device }),
         setFormat: (format) => set({ format }),
+        setPanelMode: (panelMode) => set({ panelMode }),
+        setInspireDraft: (inspireDraft) => set({ inspireDraft }),
         setRightTab: (rightTab) => set({ rightTab }),
         setMobileView: (mobileView) => set({ mobileView }),
         openDrawer: (drawer) => set({ drawer }),
@@ -389,6 +496,216 @@ export const useWorkspace = create<WorkspaceState>()(
               },
             }));
           }
+        },
+
+        /* ---------------- Mode Inspirasi ---------------- */
+
+        importInspire: (raw, sourceName) => {
+          const s = get();
+          if (s.generating) return false;
+          const normalized = normalizeInspireSource(raw, sourceName);
+          if (!normalized.ok) {
+            toast(normalized.error, "error");
+            return false;
+          }
+          const analysis = analyzeInspireSource(normalized.html, normalized.name);
+          const state: InspireState = {
+            sourceId: makeId("src"),
+            sourceName: normalized.name,
+            baseHtml: normalized.html,
+            tone: "original",
+            customPrimary: analysis.primary,
+            customAccent: analysis.accent,
+            geometry: "original",
+            font: "original",
+            hiddenSections: [],
+            addedSections: [],
+            textEdits: [],
+          };
+          const primary = effectiveInspireColors(state, analysis).primary;
+          const spec = buildInspireSpec(analysis, { state, title: analysis.title, colors: { primary, accent: analysis.accent } });
+          const version: DesignVersion = {
+            id: makeId(),
+            engine: "local",
+            spec,
+            html: renderInspireHtml(state),
+            jsx: undefined,
+            title: analysis.title,
+            summary: "Diimpor lewat Mode Inspirasi",
+            prompt: `Mode Inspirasi: ${normalized.name}`,
+            createdAt: Date.now(),
+            inspire: state,
+          };
+          const base = s.versions.slice(0, s.currentIndex + 1);
+          const versions = [...base, version].slice(-MAX_VERSIONS);
+          set({
+            versions,
+            currentIndex: versions.length - 1,
+            panelMode: "inspire",
+            inspireDraft: "",
+            chat: [],
+            format: "html",
+            rightTab: "preview",
+            mobileView: "result",
+            drawer: null,
+            generating: false,
+            generatingKind: null,
+            streamText: "",
+            convertingJsxFor: null,
+            jsxErrorFor: null,
+          });
+          toast("Kode berhasil dimuat ke kanvas Mode Inspirasi.", "success");
+          return true;
+        },
+
+        startInspireFromCurrent: () => {
+          const s = get();
+          if (s.generating) return false;
+          const current = s.versions[s.currentIndex];
+          if (!current) {
+            toast("Belum ada desain aktif untuk diedit.", "info");
+            return false;
+          }
+          if (current.inspire) {
+            set({ panelMode: "inspire", mobileView: "prompt" });
+            return true;
+          }
+          const cleaned = stripInspireOverrides(current.html);
+          const analysis = analyzeInspireSource(cleaned, `${current.title}.html`);
+          const state: InspireState = {
+            sourceId: makeId("src"),
+            sourceName: `${current.title}.html`,
+            baseHtml: cleaned,
+            tone: "original",
+            customPrimary: analysis.primary,
+            customAccent: analysis.accent,
+            geometry: "original",
+            font: "original",
+            hiddenSections: [],
+            addedSections: [],
+            textEdits: [],
+          };
+          const spec = buildInspireSpec(analysis, { state, title: current.title });
+          const version: DesignVersion = {
+            id: makeId(),
+            engine: "local",
+            spec,
+            html: renderInspireHtml(state),
+            jsx: undefined,
+            title: current.title,
+            summary: "Diedit di Mode Inspirasi",
+            prompt: current.prompt,
+            createdAt: Date.now(),
+            inspire: state,
+          };
+          const base = s.versions.slice(0, s.currentIndex + 1);
+          const versions = [...base, version].slice(-MAX_VERSIONS);
+          set({
+            versions,
+            currentIndex: versions.length - 1,
+            panelMode: "inspire",
+            chat: [],
+            format: "html",
+            rightTab: "preview",
+            convertingJsxFor: null,
+            jsxErrorFor: null,
+            drawer: null,
+          });
+          toast("Desain aktif dibuka di Mode Inspirasi.", "success");
+          return true;
+        },
+
+        updateInspire: (patch, summary) => applyInspirePatch(patch, summary),
+
+        setInspireTone: (tone) => {
+          const label = INSPIRE_TONES.find((item) => item.id === tone)?.name ?? tone;
+          applyInspirePatch({ tone }, `Tone warna: ${label}`);
+        },
+
+        setInspireCustomColors: (primary, accent) => {
+          const p = normalizeHex(primary);
+          const a = normalizeHex(accent);
+          if (!p || !a) return;
+          applyInspirePatch(
+            { tone: "custom", customPrimary: p, customAccent: a },
+            `Warna kustom ${p.toUpperCase()} / ${a.toUpperCase()}`,
+          );
+        },
+
+        setInspireGeometry: (geometry) => {
+          const label = INSPIRE_GEOMETRIES.find((item) => item.id === geometry)?.name ?? geometry;
+          applyInspirePatch({ geometry }, `Bentuk sudut: ${label}`);
+        },
+
+        setInspireFont: (font) => {
+          const label = INSPIRE_FONTS.find((item) => item.id === font)?.name ?? font;
+          applyInspirePatch({ font }, `Tipografi: ${label}`);
+        },
+
+        toggleInspireSection: (key) => {
+          const s = get();
+          const current = s.versions[s.currentIndex];
+          if (!current?.inspire) return;
+          const hidden = new Set(current.inspire.hiddenSections);
+          const hiding = !hidden.has(key);
+          if (hiding) hidden.add(key);
+          else hidden.delete(key);
+          const block = detectInspireBlocks(current.inspire.baseHtml).find((item) => item.key === key);
+          const label = block ? INSPIRE_SECTION_LABELS[block.kind] : "Bagian";
+          applyInspirePatch(
+            { hiddenSections: [...hidden] },
+            hiding ? `Sembunyikan bagian ${label}` : `Tampilkan bagian ${label}`,
+          );
+        },
+
+        addInspireSection: (kind) => {
+          const s = get();
+          const current = s.versions[s.currentIndex];
+          if (!current?.inspire) return;
+          const meta = INSPIRE_ADD_SECTIONS.find((item) => item.id === kind);
+          if (!meta) return;
+          const id = makeId("sec");
+          applyInspirePatch(
+            { addedSections: [...current.inspire.addedSections, { id, kind }] },
+            `Tambah bagian ${meta.label}`,
+          );
+        },
+
+        removeInspireSection: (id) => {
+          const s = get();
+          const current = s.versions[s.currentIndex];
+          if (!current?.inspire) return;
+          const target = current.inspire.addedSections.find((item) => item.id === id);
+          if (!target) return;
+          const meta = INSPIRE_ADD_SECTIONS.find((item) => item.id === target.kind);
+          applyInspirePatch(
+            { addedSections: current.inspire.addedSections.filter((item) => item.id !== id) },
+            `Hapus bagian ${meta?.label ?? target.kind}`,
+          );
+        },
+
+        updateInspireText: (from, to) => {
+          const s = get();
+          const current = s.versions[s.currentIndex];
+          if (!current?.inspire) return;
+          const source = from.trim();
+          const target = to.trim();
+          if (!source || !target || source === target) return;
+          const edits = addInspireTextEdit(current.inspire.textEdits, source, target);
+          const nextState: InspireState = { ...current.inspire, textEdits: edits };
+          const html = renderInspireHtml(nextState);
+          if (html === current.html) return;
+          pushInspireVersion(
+            makeInspireVersion(current, nextState, {
+              summary: `Edit teks: “${source.slice(0, 28)}” → “${target.slice(0, 28)}”`,
+              html,
+            }),
+            { toastText: "Teks diperbarui." },
+          );
+        },
+
+        clearInspireTextEdits: () => {
+          applyInspirePatch({ textEdits: [] }, "Reset edit teks");
         },
 
         /* ---------------- generate ---------------- */
@@ -549,6 +866,132 @@ export const useWorkspace = create<WorkspaceState>()(
           const locked = { style: s.locks.style, category: s.locks.category, palette: s.locks.palette };
           const baseSpec = current.spec ?? parsePrompt(s.inputs, locked);
 
+          /* ---------------- Mode Inspirasi refine ---------------- */
+          if (current.inspire) {
+            const inspireState = current.inspire;
+            const info = get().engineInfo;
+            const aiReady = Boolean(info?.unlocked && info.available && !info.quotaExhausted);
+            let nextVersion: DesignVersion | null = null;
+            let assistantText: string | null = null;
+            let note = "";
+            let shouldRefresh = false;
+
+            if (aiReady) {
+              try {
+                const semanticHtml = renderInspireHtml(inspireState, { visual: false });
+                const refineInputs = { ...s.inputs, prompt: current.prompt };
+                const result = await fetchCode(
+                  {
+                    mode: "refine",
+                    engine: "ai",
+                    spec: baseSpec,
+                    instruction: text,
+                    currentCode: semanticHtml,
+                    inputs: refineInputs,
+                    locked,
+                  },
+                  (acc) => set({ streamText: acc }),
+                );
+                const code = extractCode(result.text, "html");
+                if (isCompleteCode(code, "html")) {
+                  const nextState: InspireState = {
+                    ...inspireState,
+                    sourceId: makeId("src"),
+                    baseHtml: stripInspireOverrides(code),
+                    hiddenSections: [],
+                    addedSections: [],
+                    textEdits: [],
+                  };
+                  const html = renderInspireHtml(nextState);
+                  const short = text.length > 64 ? `${text.slice(0, 61)}…` : text;
+                  const reply = result.meta.reply ?? `Revisi “${short}” sudah diterapkan ke halaman.`;
+                  nextVersion = makeInspireVersion(current, nextState, { summary: reply, engine: "ai", html });
+                  assistantText = reply;
+                  if (result.meta.engine === "ai") {
+                    const previousInfo = get().engineInfo;
+                    get().setEngineInfo({
+                      ...(previousInfo ?? { engine: "ai", provider: null, model: null }),
+                      engine: "ai",
+                      provider: result.meta.provider,
+                      model: result.meta.model,
+                      unlocked: true,
+                      available: true,
+                    });
+                    shouldRefresh = true;
+                  }
+                } else {
+                  note = "Respons AI tidak lengkap — revisi diproses dengan mesin lokal.";
+                }
+              } catch (err) {
+                if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+                  if (err.code === "AI_LOCKED") {
+                    note = "Mode AI terkunci — revisi diproses dengan mesin lokal.";
+                    shouldRefresh = true;
+                  } else if (err.code === "AI_QUOTA_EXCEEDED") {
+                    note = "Kuota AI habis — revisi diproses dengan mesin lokal.";
+                    shouldRefresh = true;
+                  } else {
+                    note = "AI sedang tidak tersedia — revisi diproses dengan mesin lokal.";
+                    shouldRefresh = err.code === "AI_UNAVAILABLE" || err.code === "AI_NOT_CONFIGURED";
+                  }
+                } else {
+                  note = "Koneksi AI terputus — revisi diproses dengan mesin lokal.";
+                }
+              }
+            } else if (info?.quotaExhausted) {
+              note = "Kuota AI habis — revisi diproses dengan mesin lokal.";
+            } else if (info?.available && !info.unlocked) {
+              note = "Mode AI terkunci — revisi diproses dengan mesin lokal.";
+            }
+
+            if (!nextVersion) {
+              const local = applyInspireInstruction(inspireState, text);
+              assistantText = local.reply;
+              if (local.changed) {
+                nextVersion = makeInspireVersion(current, local.state, { summary: local.reply, engine: "local" });
+              }
+            }
+
+            if (nextVersion) {
+              const latest = get();
+              const base = latest.versions.slice(0, latest.currentIndex + 1);
+              const versions = [...base, nextVersion].slice(-MAX_VERSIONS);
+              set({
+                versions,
+                currentIndex: versions.length - 1,
+                chat: [...latest.chat, { id: makeId("a"), role: "assistant", text: assistantText ?? nextVersion.summary, createdAt: Date.now() }],
+                streamText: "",
+                generating: false,
+                generatingKind: null,
+                convertingJsxFor: null,
+                jsxErrorFor: null,
+                mobileView: "result",
+              });
+              if (note) toast(note, "info");
+              else if (nextVersion.engine === "ai") toast("Revisi diterapkan dengan AI.", "success");
+              else toast("Revisi diterapkan.", "success");
+            } else {
+              const latest = get();
+              set({
+                chat: [
+                  ...latest.chat,
+                  {
+                    id: makeId("a"),
+                    role: "assistant",
+                    text: assistantText ?? note ?? "Tidak ada perubahan yang bisa diterapkan.",
+                    createdAt: Date.now(),
+                  },
+                ],
+                streamText: "",
+                generating: false,
+                generatingKind: null,
+              });
+              if (note) toast(note, "info");
+            }
+            if (shouldRefresh) void get().refreshConfig();
+            return;
+          }
+
           try {
             const onChunk = (acc: string) => set({ streamText: acc });
             const refineInputs = { ...s.inputs, prompt: current.prompt };
@@ -695,6 +1138,41 @@ export const useWorkspace = create<WorkspaceState>()(
           set({ convertingJsxFor: id, jsxErrorFor: null });
 
           try {
+            /* Inspirasi versions: AI conversion when unlocked, local converter as fallback. */
+            if (current.inspire) {
+              let jsx: string | null = null;
+              const info = s.engineInfo;
+              const aiReady = Boolean(info?.unlocked && info.available && !info.quotaExhausted);
+              if (aiReady) {
+                try {
+                  const aiResult = await fetchCode({
+                    mode: "convert",
+                    engine: "ai",
+                    format: "jsx",
+                    spec: current.spec,
+                    html: current.html,
+                    prompt: current.prompt,
+                  });
+                  const candidate = extractCode(aiResult.text, "jsx");
+                  if (isCompleteCode(candidate, "jsx")) jsx = candidate;
+                } catch (err) {
+                  if (
+                    err instanceof ApiError &&
+                    (err.code === "AI_LOCKED" || err.code === "AI_QUOTA_EXCEEDED" || err.code === "AI_UNAVAILABLE" || err.code === "AI_NOT_CONFIGURED")
+                  ) {
+                    void get().refreshConfig();
+                  }
+                }
+              }
+              if (!jsx) jsx = inspireHtmlToJsx(current.html, current.title);
+              if (!isCompleteCode(jsx, "jsx")) throw new Error("Kode JSX yang dihasilkan tidak lengkap.");
+              set((state) => ({
+                versions: state.versions.map((v) => (v.id === id ? { ...v, jsx } : v)),
+                convertingJsxFor: null,
+              }));
+              return;
+            }
+
             const primaryEngine: Engine = current.engine === "ai" ? "ai" : "local";
             const localPayload = {
               mode: "convert" as const,
@@ -766,6 +1244,7 @@ export const useWorkspace = create<WorkspaceState>()(
             style: current.spec?.style ?? null,
             category: current.spec?.category ?? null,
             createdAt: Date.now(),
+            ...(current.inspire ? { inspire: current.inspire } : {}),
           };
           set({ gallery: [saved, ...s.gallery].slice(0, MAX_GALLERY) });
           toast("Desain disimpan ke galeri inspirasi.", "success");
@@ -786,6 +1265,7 @@ export const useWorkspace = create<WorkspaceState>()(
             summary: "Dimuat dari galeri inspirasi.",
             prompt: item.prompt,
             createdAt: Date.now(),
+            ...(item.inspire ? { inspire: item.inspire } : {}),
           };
           const base = s.versions.slice(0, s.currentIndex + 1);
           const versions = [...base, version].slice(-MAX_VERSIONS);
@@ -796,6 +1276,7 @@ export const useWorkspace = create<WorkspaceState>()(
             versions,
             currentIndex: versions.length - 1,
             inputs,
+            panelMode: item.inspire ? "inspire" : "prompt",
             chat: [],
             format: "html",
             rightTab: "preview",
@@ -827,6 +1308,7 @@ export const useWorkspace = create<WorkspaceState>()(
         gallery: state.gallery,
         device: state.device,
         format: state.format,
+        panelMode: state.panelMode,
       }),
       onRehydrateStorage: () => () => {
         queueMicrotask(() => useWorkspace.setState({ hydrated: true }));

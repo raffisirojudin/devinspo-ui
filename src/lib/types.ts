@@ -1,3 +1,5 @@
+import type { InspireState } from "./inspire-types";
+
 export type StyleId =
   | "minimalist"
   | "glassmorphism"
@@ -70,6 +72,8 @@ export interface DesignVersion {
   summary: string;
   prompt: string;
   createdAt: number;
+  /** Present when the version was imported/edited in Mode Inspirasi. */
+  inspire?: InspireState;
 }
 
 export interface SavedDesign {
@@ -83,6 +87,7 @@ export interface SavedDesign {
   style: StyleId | null;
   category: CategoryId | null;
   createdAt: number;
+  inspire?: InspireState;
 }
 
 export interface ChatMessage {
