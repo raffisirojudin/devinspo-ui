@@ -73,6 +73,8 @@ export type InspirePatch = Partial<
     | "hiddenSections"
     | "addedSections"
     | "textEdits"
+    | "elementEdits"
+    | "tweaks"
   >
 >;
 
@@ -705,7 +707,7 @@ export const useWorkspace = create<WorkspaceState>()(
         },
 
         clearInspireTextEdits: () => {
-          applyInspirePatch({ textEdits: [] }, "Reset edit teks");
+          applyInspirePatch({ textEdits: [], elementEdits: undefined }, "Reset edit teks");
         },
 
         /* ---------------- generate ---------------- */
@@ -901,6 +903,8 @@ export const useWorkspace = create<WorkspaceState>()(
                     hiddenSections: [],
                     addedSections: [],
                     textEdits: [],
+                    elementEdits: undefined,
+                    tweaks: undefined,
                   };
                   const html = renderInspireHtml(nextState);
                   const short = text.length > 64 ? `${text.slice(0, 61)}…` : text;

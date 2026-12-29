@@ -9,19 +9,26 @@ import {
   INSPIRE_GEOMETRIES,
   INSPIRE_TONES,
   type InspireAnalysis,
+  type InspireElementEdit,
+  type InspireElementTarget,
   type InspireFontPreset,
   type InspireState,
   type InspireTextEdit,
+  type InspireTweaks,
 } from "../inspire-types";
 import {
   CHROMATIC_FAMILIES,
   FAMILY_HUES,
   analyzeInspireSource,
   circularHueDistance,
+  collapseText,
   decodeEntities,
   detectInspireBlocks,
   nearestFamily,
+  parseHtmlTree,
+  stripTags,
   type DetectedBlock,
+  type HtmlNode,
 } from "./analysis";
 import { buildAddedSection } from "./sections";
 
@@ -260,16 +267,39 @@ function escapeText(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-/** Replace exact text-node content (outside script/style) and report how many nodes changed. */
-export function replaceTextNode(html: string, from: string, to: string): { html: string; count: number } {
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Replace text content outside script/style.
+ * - Default: replace text nodes whose whole trimmed content equals `from`.
+ * - `partial: true`: replace every case-insensitive occurrence of `from`
+ *   inside any text node (e.g. "Mulai" inside "Mulai gratis 14 hari").
+ */
+export function replaceTextNode(html: string, from: string, to: string, partial = false): { html: string; count: number } {
   const target = from.trim();
   if (!target || target === to.trim()) return { html, count: 0 };
   let count = 0;
+  const matcher = partial ? new RegExp(escapeRegExp(target), "gi") : null;
   const next = html.replace(
     /(<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>)|>([^<]+)</gi,
     (match, protectedPart: string | undefined, text: string | undefined) => {
       if (protectedPart || text === undefined) return match;
-      if (decodeEntities(text).trim() !== target) return match;
+      const decoded = decodeEntities(text);
+      if (matcher) {
+        matcher.lastIndex = 0;
+        if (!matcher.test(decoded)) return match;
+        matcher.lastIndex = 0;
+        const occurrences = (decoded.match(matcher) ?? []).length;
+        const replaced = decoded.replace(matcher, () => to);
+        if (replaced === decoded) return match;
+        count += occurrences;
+        const lead = /^\s*/.exec(text)?.[0] ?? "";
+        const trail = /\s*$/.exec(text)?.[0] ?? "";
+        return `>${lead}${escapeText(replaced.trim())}${trail}<`;
+      }
+      if (decoded.trim() !== target) return match;
       count += 1;
       const lead = /^\s*/.exec(text)?.[0] ?? "";
       const trail = /\s*$/.exec(text)?.[0] ?? "";
@@ -283,28 +313,371 @@ export function applyTextEdits(html: string, edits: InspireTextEdit[]): string {
   let out = html;
   for (const edit of edits) {
     if (!edit.from.trim() || !edit.to.trim() || edit.from.trim() === edit.to.trim()) continue;
-    const result = replaceTextNode(out, edit.from, edit.to);
+    const result = replaceTextNode(out, edit.from, edit.to, Boolean(edit.partial));
     if (result.count > 0) out = result.html;
   }
   return out;
 }
 
-/** Add or extend an inline text edit (collapses chains like A -> B -> C). */
-export function addInspireTextEdit(edits: InspireTextEdit[], from: string, to: string): InspireTextEdit[] {
+/** Add or extend a text edit (collapses chains like A -> B -> C). */
+export function addInspireTextEdit(
+  edits: InspireTextEdit[],
+  from: string,
+  to: string,
+  partial = false,
+): InspireTextEdit[] {
   const source = from.trim();
   const target = to.trim();
   if (!source || !target || source === target) return edits;
-  const index = edits.findIndex((edit) => edit.from === source || edit.to === source);
+
+  if (!partial) {
+    const index = edits.findIndex((edit) => !edit.partial && (edit.from === source || edit.to === source));
+    if (index >= 0) {
+      const existing = edits[index];
+      if (existing.from === target) {
+        return [...edits.slice(0, index), ...edits.slice(index + 1)];
+      }
+      const next = edits.slice();
+      next[index] = { from: existing.from, to: target };
+      return next;
+    }
+    return [...edits, { from: source, to: target }];
+  }
+
+  const lowered = source.toLowerCase();
+  const loweredTarget = target.toLowerCase();
+  const index = edits.findIndex((edit) => edit.partial && edit.from.toLowerCase() === lowered);
   if (index >= 0) {
     const existing = edits[index];
-    if (existing.from === target) {
+    if (existing.to.toLowerCase() === loweredTarget) return edits;
+    if (existing.from.toLowerCase() === loweredTarget) {
       return [...edits.slice(0, index), ...edits.slice(index + 1)];
     }
     const next = edits.slice();
-    next[index] = { from: existing.from, to: target };
+    next[index] = { ...existing, to: target };
     return next;
   }
-  return [...edits, { from: source, to: target }];
+  return [...edits, { from: source, to: target, partial: true }];
+}
+
+/* ------------------------------------------------------------------ */
+/* Semantic element edits (hero title, lead paragraph, main CTA)       */
+/* ------------------------------------------------------------------ */
+
+export interface InspireElementLocation {
+  /** Start index of the element's inner content. */
+  start: number;
+  /** End index of the element's inner content. */
+  end: number;
+  /** Current plain-text content. */
+  text: string;
+}
+
+function walkNodes(node: HtmlNode, visit: (node: HtmlNode) => void): void {
+  for (const child of node.children) {
+    visit(child);
+    walkNodes(child, visit);
+  }
+}
+
+function elementLocation(fragment: string, node: HtmlNode): InspireElementLocation {
+  return {
+    start: node.openEnd,
+    end: node.closeStart,
+    text: collapseText(decodeEntities(stripTags(fragment.slice(node.openEnd, node.closeStart)))),
+  };
+}
+
+function locateInFragment(fragment: string, target: InspireElementTarget): InspireElementLocation | null {
+  const root = parseHtmlTree(fragment);
+  const nodes: HtmlNode[] = [];
+  walkNodes(root, (node) => nodes.push(node));
+
+  if (target === "hero-title") {
+    const heading = nodes.find((node) => node.tag === "h1") ?? nodes.find((node) => node.tag === "h2");
+    return heading ? elementLocation(fragment, heading) : null;
+  }
+
+  if (target === "hero-lead") {
+    const paragraph = nodes.find(
+      (node) => node.tag === "p" && elementLocation(fragment, node).text.length > 0,
+    );
+    return paragraph ? elementLocation(fragment, paragraph) : null;
+  }
+
+  const candidates = nodes.filter(
+    (node) => (node.tag === "a" || node.tag === "button") && elementLocation(fragment, node).text.length > 0,
+  );
+  const preferred =
+    candidates.find((node) => /\b(bg-[a-z0-9#\[]|btn-primary|button-primary)/i.test(node.attrs)) ?? candidates[0];
+  return preferred ? elementLocation(fragment, preferred) : null;
+}
+
+/** Locate the inner content range of a well-known semantic element. */
+export function locateInspireElement(html: string, target: InspireElementTarget): InspireElementLocation | null {
+  const blocks = detectInspireBlocks(html);
+  const hero = blocks.find((block) => block.kind === "hero");
+  if (hero) {
+    const local = locateInFragment(html.slice(hero.start, hero.end), target);
+    if (local) return { ...local, start: local.start + hero.start, end: local.end + hero.start };
+  }
+
+  if (target === "hero-title") {
+    return locateInFragment(html, "hero-title");
+  }
+
+  if (target === "hero-lead") {
+    return hero ? null : locateInFragment(html, "hero-lead");
+  }
+
+  const cta = blocks.find((block) => block.kind === "cta");
+  if (cta) {
+    const local = locateInFragment(html.slice(cta.start, cta.end), "cta");
+    if (local) return { ...local, start: local.start + cta.start, end: local.end + cta.start };
+  }
+
+  const root = parseHtmlTree(html);
+  const nodes: HtmlNode[] = [];
+  walkNodes(root, (node) => nodes.push(node));
+  const preferred = nodes.find(
+    (node) =>
+      (node.tag === "a" || node.tag === "button") &&
+      /\b(bg-[a-z0-9#\[]|btn-primary|button-primary)/i.test(node.attrs) &&
+      elementLocation(html, node).text.length > 0,
+  );
+  return preferred ? elementLocation(html, preferred) : null;
+}
+
+export function applyElementEdits(html: string, edits: InspireElementEdit[] | undefined): string {
+  if (!edits || edits.length === 0) return html;
+  let out = html;
+  for (const edit of edits) {
+    const text = edit.text.trim();
+    if (!text) continue;
+    const location = locateInspireElement(out, edit.target);
+    if (!location || location.text === text) continue;
+    out = `${out.slice(0, location.start)}${escapeText(text)}${out.slice(location.end)}`;
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Fine-grained visual tweaks (theme, sizes, density, buttons, ...)    */
+/* ------------------------------------------------------------------ */
+
+const TEXT_SIZES = ["xs", "sm", "base", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl", "8xl", "9xl"];
+const SPACING_STEPS = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60, 64, 72, 80, 96];
+const MAX_WIDTHS = ["xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl", "6xl", "7xl"];
+
+function scaleDelta(scale: NonNullable<InspireTweaks["headingScale"]>): number {
+  return scale === "sm" ? -1 : scale === "lg" ? 1 : 2;
+}
+
+function shiftSizeClasses(value: string, delta: number): { value: string; changed: number } {
+  let changed = 0;
+  const out = value.replace(
+    /\b((?:[a-z0-9]+:)*)text-(xs|sm|base|lg|xl|[2-9]xl)\b/g,
+    (match, prefix: string, size: string) => {
+      const index = TEXT_SIZES.indexOf(size);
+      if (index < 0) return match;
+      const next = Math.min(TEXT_SIZES.length - 1, Math.max(0, index + delta));
+      if (next === index) return match;
+      changed += 1;
+      return `${prefix}text-${TEXT_SIZES[next]}`;
+    },
+  );
+  return { value: out, changed };
+}
+
+function scaleSizesByTag(html: string, scope: "heading" | "body", delta: number): { html: string; changed: number } {
+  let total = 0;
+  const out = html.replace(/<([a-zA-Z][a-zA-Z0-9:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/g, (match, rawTag: string, attrs: string) => {
+    const tag = rawTag.toLowerCase();
+    if (["script", "style", "title", "meta", "link", "html", "head"].includes(tag)) return match;
+    const isHeading = /^h[1-6]$/.test(tag);
+    if (scope === "heading" ? !isHeading : isHeading) return match;
+    const nextAttrs = attrs.replace(
+      /(\bclass\s*=\s*)(["'])([\s\S]*?)\2/i,
+      (classMatch: string, pre: string, quote: string, value: string) => {
+        const result = shiftSizeClasses(value, delta);
+        if (result.changed === 0) return classMatch;
+        total += result.changed;
+        return `${pre}${quote}${result.value}${quote}`;
+      },
+    );
+    if (nextAttrs === attrs) return match;
+    return `<${rawTag}${nextAttrs}>`;
+  });
+  return { html: out, changed: total };
+}
+
+function nearestSpacingStep(value: number): number {
+  if (value <= 0.5) return 0.5;
+  let best = SPACING_STEPS[0];
+  let bestDiff = Infinity;
+  for (const step of SPACING_STEPS) {
+    const diff = Math.abs(step - value);
+    if (diff < bestDiff) {
+      best = step;
+      bestDiff = diff;
+    }
+  }
+  return best;
+}
+
+function rewriteClassAttributes(
+  html: string,
+  transform: (value: string) => { value: string; changed: number },
+): { html: string; changed: number } {
+  let total = 0;
+  const out = html.replace(
+    /(\bclass\s*=\s*)(["'])([\s\S]*?)\2/gi,
+    (match, pre: string, quote: string, value: string) => {
+      const result = transform(value);
+      if (result.value === value) return match;
+      total += result.changed;
+      return `${pre}${quote}${result.value}${quote}`;
+    },
+  );
+  return { html: out, changed: total };
+}
+
+function scaleSpacingClasses(html: string, factor: number): { html: string; changed: number } {
+  return rewriteClassAttributes(html, (value) => {
+    let changed = 0;
+    const out = value.replace(
+      /(?<![a-zA-Z0-9_-])((?:[a-z0-9]+:)*)(p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|gap|gap-x|gap-y|space-y|space-x)-(\d+(?:\.\d+)?)\b/g,
+      (match, prefix: string, utility: string, raw: string) => {
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n <= 0) return match;
+        const next = nearestSpacingStep(n * factor);
+        if (next === n) return match;
+        changed += 1;
+        return `${prefix}${utility}-${next}`;
+      },
+    );
+    return { value: out, changed };
+  });
+}
+
+function scaleMaxWidths(html: string, delta: number): { html: string; changed: number } {
+  return rewriteClassAttributes(html, (value) => {
+    let changed = 0;
+    const out = value.replace(
+      /(?<![a-zA-Z0-9_-])((?:[a-z0-9]+:)*)max-w-(xs|sm|md|lg|xl|[2-7]xl)\b/g,
+      (match, prefix: string, size: string) => {
+        const index = MAX_WIDTHS.indexOf(size);
+        if (index < 0) return match;
+        const next = Math.min(MAX_WIDTHS.length - 1, Math.max(0, index + delta));
+        if (next === index) return match;
+        changed += 1;
+        return `${prefix}max-w-${MAX_WIDTHS[next]}`;
+      },
+    );
+    return { value: out, changed };
+  });
+}
+
+const BUTTON_SELECTOR =
+  'button, [role="button"], input[type="submit"], input[type="button"], a[class*="rounded"], a[class*="btn"]';
+
+function buttonTweakCss(kind: NonNullable<InspireTweaks["buttons"]>): string {
+  switch (kind) {
+    case "pill":
+      return `${BUTTON_SELECTOR} { border-radius: 9999px !important; }`;
+    case "square":
+      return `${BUTTON_SELECTOR} { border-radius: 2px !important; }`;
+    case "outline":
+      return `${BUTTON_SELECTOR} { background-color: transparent !important; background-image: none !important; color: inherit !important; border: 1.5px solid currentColor !important; box-shadow: none !important; }`;
+    case "big":
+      return `${BUTTON_SELECTOR} { padding: 1rem 1.75rem !important; min-height: 3rem !important; font-size: 1.05rem !important; }`;
+    case "small":
+      return `${BUTTON_SELECTOR} { padding: 0.45rem 0.95rem !important; min-height: 2rem !important; font-size: 0.82rem !important; }`;
+  }
+}
+
+function shadowTweakCss(kind: NonNullable<InspireTweaks["shadow"]>, sourceDark: boolean): string {
+  if (kind === "none") {
+    return `*, *::before, *::after { box-shadow: none !important; text-shadow: none !important; }`;
+  }
+  if (kind === "soft") {
+    return `[class*="shadow"], article { box-shadow: 0 16px 40px -20px rgba(0, 0, 0, 0.3) !important; }`;
+  }
+  const ink = sourceDark ? "#fafafa" : "#0a0a0a";
+  return `[class*="shadow"], article { box-shadow: 6px 6px 0 0 ${ink} !important; }`;
+}
+
+function applyTweaksToHtml(
+  html: string,
+  tweaks: InspireTweaks,
+  sourceDark: boolean,
+): { html: string; css: string[] } {
+  let out = html;
+  const css: string[] = [];
+
+  if (tweaks.headingScale) {
+    const result = scaleSizesByTag(out, "heading", scaleDelta(tweaks.headingScale));
+    out = result.html;
+    if (result.changed === 0) {
+      const zoom = tweaks.headingScale === "sm" ? 0.88 : tweaks.headingScale === "lg" ? 1.15 : 1.32;
+      css.push(`h1, h2, h3, h4, h5, h6 { zoom: ${zoom}; }`);
+    }
+  }
+
+  if (tweaks.textScale) {
+    const result = scaleSizesByTag(out, "body", scaleDelta(tweaks.textScale));
+    out = result.html;
+    if (result.changed === 0) {
+      const pct = tweaks.textScale === "sm" ? "93%" : tweaks.textScale === "lg" ? "108%" : "116%";
+      css.push(`body { font-size: ${pct}; }`);
+    }
+  }
+
+  if (tweaks.density) {
+    const result = scaleSpacingClasses(out, tweaks.density === "compact" ? 0.72 : 1.35);
+    out = result.html;
+  }
+
+  if (tweaks.container) {
+    const result = scaleMaxWidths(out, tweaks.container === "narrow" ? -1 : 1);
+    out = result.html;
+  }
+
+  const headings = "h1, h2, h3, h4, h5, h6, .font-display";
+  if (tweaks.uppercaseHeadings) {
+    css.push(`${headings} { text-transform: uppercase !important; }`);
+  }
+  if (tweaks.headingWeight) {
+    const weight = tweaks.headingWeight === "light" ? 300 : tweaks.headingWeight === "bold" ? 700 : 900;
+    css.push(`${headings} { font-weight: ${weight} !important; }`);
+  }
+  if (tweaks.headingAlign) {
+    css.push(`${headings} { text-align: ${tweaks.headingAlign} !important; }`);
+  }
+  if (tweaks.tracking) {
+    const spacing = tweaks.tracking === "tight" ? "-0.025em" : "0.05em";
+    css.push(`body, h1, h2, h3, h4, h5, h6 { letter-spacing: ${spacing} !important; }`);
+  }
+  if (tweaks.buttons) {
+    css.push(buttonTweakCss(tweaks.buttons));
+  }
+  if (tweaks.shadow) {
+    css.push(shadowTweakCss(tweaks.shadow, sourceDark));
+  }
+  if (tweaks.motion === "none") {
+    css.push(`*, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }`);
+  }
+
+  const naturalDark = sourceDark;
+  if (tweaks.theme && (tweaks.theme === "dark") !== naturalDark) {
+    const bg = tweaks.theme === "dark" ? "#09090b" : "#ffffff";
+    css.push(`html { filter: invert(1) hue-rotate(180deg); background-color: ${bg}; }`);
+    css.push(
+      `img, video, picture, canvas, iframe, [style*="background-image"] { filter: invert(1) hue-rotate(180deg) !important; }`,
+    );
+  }
+
+  return { html: out, css };
 }
 
 /* ------------------------------------------------------------------ */
@@ -332,6 +705,8 @@ export function renderInspireHtml(state: InspireState, options: RenderInspireOpt
     html = applyTone(html, state, analysis, colors);
   }
 
+  html = applyElementEdits(html, state.elementEdits);
+
   if (state.addedSections.length > 0) {
     const addedHtml = state.addedSections
       .map((section) => buildAddedSection(section.kind, section.id, colors, analysis.isDark))
@@ -346,6 +721,9 @@ export function renderInspireHtml(state: InspireState, options: RenderInspireOpt
   }
 
   if (visual) {
+    const tweakResult = state.tweaks ? applyTweaksToHtml(html, state.tweaks, analysis.isDark) : null;
+    if (tweakResult) html = tweakResult.html;
+
     const font = INSPIRE_FONTS.find((item) => item.id === state.font);
     if (font && font.id !== "original" && font.google.length > 0) {
       html = insertBeforeHeadClose(html, `  ${fontLink(font)}`);
@@ -354,6 +732,7 @@ export function renderInspireHtml(state: InspireState, options: RenderInspireOpt
     const geo = geometryCss(state.geometry, analysis.isDark);
     if (geo) cssParts.push(geo);
     if (font && font.id !== "original" && font.heading) cssParts.push(fontCss(font));
+    if (tweakResult && tweakResult.css.length > 0) cssParts.push(...tweakResult.css);
     if (cssParts.length > 0) {
       html = insertBeforeHeadClose(html, `  <style data-devinspo-inspire="1">\n${cssParts.join("\n")}\n  </style>\n`);
     }

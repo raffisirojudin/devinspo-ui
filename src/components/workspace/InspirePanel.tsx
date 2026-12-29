@@ -26,12 +26,15 @@ import { analyzeInspireSource, effectiveInspireColors } from "@/lib/inspire";
 import { INSPIRE_SAMPLES } from "@/lib/inspire-samples";
 import {
   INSPIRE_ADD_SECTIONS,
+  INSPIRE_ELEMENT_LABELS,
   INSPIRE_FONTS,
   INSPIRE_GEOMETRIES,
   INSPIRE_MAX_CHARS,
   INSPIRE_TONES,
+  describeInspireTweak,
   type InspireFontPreset,
   type InspireGeometryPreset,
+  type InspireTweaks,
 } from "@/lib/inspire-types";
 import { useWorkspace } from "@/lib/store";
 import { MetaChip } from "./ui";
@@ -40,6 +43,21 @@ const STEPS: [string, string, string][] = [
   ["1", "Tempel kode", "HTML / Tailwind dari situs open source"],
   ["2", "Atur visual", "Warna, bentuk sudut, dan font"],
   ["3", "Edit bagian", "Sembunyikan, tambah, atau klik teks"],
+];
+
+const TWEAK_ORDER: (keyof InspireTweaks)[] = [
+  "theme",
+  "headingScale",
+  "textScale",
+  "density",
+  "container",
+  "uppercaseHeadings",
+  "headingWeight",
+  "headingAlign",
+  "tracking",
+  "buttons",
+  "shadow",
+  "motion",
 ];
 
 function BlockTitle({ icon, title, right }: { icon: ReactNode; title: string; right?: ReactNode }) {
@@ -274,6 +292,7 @@ export default function InspirePanel() {
   const toggleInspireSection = useWorkspace((s) => s.toggleInspireSection);
   const addInspireSection = useWorkspace((s) => s.addInspireSection);
   const removeInspireSection = useWorkspace((s) => s.removeInspireSection);
+  const updateInspire = useWorkspace((s) => s.updateInspire);
   const clearInspireTextEdits = useWorkspace((s) => s.clearInspireTextEdits);
   const setMobileView = useWorkspace((s) => s.setMobileView);
   const showToast = useWorkspace((s) => s.showToast);
@@ -288,6 +307,13 @@ export default function InspirePanel() {
     [baseHtml, sourceName],
   );
   const colors = inspire && analysis ? effectiveInspireColors(inspire, analysis) : null;
+  const activeTweaks = inspire
+    ? TWEAK_ORDER.filter((key) => inspire.tweaks?.[key] !== undefined).map((key) => ({
+        key,
+        label: describeInspireTweak(key, inspire.tweaks?.[key]),
+      }))
+    : [];
+  const elementEdits = inspire?.elementEdits ?? [];
 
   const overLimit = inspireDraft.length > INSPIRE_MAX_CHARS;
   const canImport = inspireDraft.trim().length > 0 && !generating && !overLimit;
@@ -622,6 +648,95 @@ export default function InspirePanel() {
 
             <div className="my-5 h-px bg-white/[0.06]" />
 
+            {/* Active adjustments (command-driven tweaks & semantic text edits) */}
+            {activeTweaks.length > 0 || elementEdits.length > 0 ? (
+              <>
+                <section>
+                  <BlockTitle
+                    icon={<WandSparkles className="h-3.5 w-3.5" />}
+                    title="Penyesuaian Aktif"
+                    right={
+                      activeTweaks.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => updateInspire({ tweaks: undefined }, "Reset penyesuaian tampilan")}
+                          className="inline-flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-400 transition hover:bg-white/[0.05] hover:text-zinc-100"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          Reset penyesuaian
+                        </button>
+                      ) : undefined
+                    }
+                  />
+                  {activeTweaks.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeTweaks.map(({ key, label }) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => {
+                            const next: InspireTweaks = { ...(inspire.tweaks ?? {}) };
+                            delete next[key];
+                            const hasAny = (Object.keys(next) as (keyof InspireTweaks)[]).some(
+                              (item) => next[item] !== undefined,
+                            );
+                            updateInspire(
+                              { tweaks: hasAny ? next : undefined },
+                              `Hapus penyesuaian: ${label}`,
+                            );
+                          }}
+                          aria-label={`Hapus penyesuaian ${label}`}
+                          title={`Hapus penyesuaian ${label}`}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/[0.12] py-1 pl-2.5 pr-1.5 text-[11px] font-medium text-violet-100 transition hover:border-violet-400/60 hover:bg-violet-500/20"
+                        >
+                          {label}
+                          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/[0.06] text-zinc-300">
+                            <X className="h-2.5 w-2.5" />
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {elementEdits.length > 0 && (
+                    <ul className={cx("space-y-1.5", activeTweaks.length > 0 && "mt-2.5")}>
+                      {elementEdits.map((edit) => {
+                        const label = INSPIRE_ELEMENT_LABELS[edit.target];
+                        return (
+                          <li
+                            key={edit.target}
+                            className="flex items-start justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] leading-relaxed"
+                          >
+                            <span className="min-w-0">
+                              <span className="block text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+                                {label}
+                              </span>
+                              <span className="mt-0.5 block break-words text-zinc-100">{edit.text}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const rest = (inspire.elementEdits ?? []).filter((item) => item.target !== edit.target);
+                                updateInspire(
+                                  { elementEdits: rest.length > 0 ? rest : undefined },
+                                  `Kembalikan ${label.toLowerCase()}`,
+                                );
+                              }}
+                              aria-label={`Kembalikan ${label.toLowerCase()}`}
+                              title={`Kembalikan ${label.toLowerCase()}`}
+                              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-rose-500/10 hover:text-rose-300"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+                <div className="my-5 h-px bg-white/[0.06]" />
+              </>
+            ) : null}
+
             {/* Detected sections */}
             <section>
               <BlockTitle
@@ -753,7 +868,7 @@ export default function InspirePanel() {
                 icon={<MousePointerClick className="h-3.5 w-3.5" />}
                 title="Edit Teks Langsung"
                 right={
-                  inspire.textEdits.length > 0 ? (
+                  inspire.textEdits.length > 0 || elementEdits.length > 0 ? (
                     <button
                       type="button"
                       onClick={clearInspireTextEdits}

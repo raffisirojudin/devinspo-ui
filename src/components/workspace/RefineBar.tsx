@@ -94,7 +94,7 @@ export default function RefineBar() {
             <MessageSquareText className="h-3 w-3" />
             Saran:
           </span>
-          {suggestions.slice(0, 6).map((suggestion) => (
+          {suggestions.map((suggestion) => (
             <button
               key={suggestion}
               type="button"
@@ -133,8 +133,8 @@ export default function RefineBar() {
                 ? "Sedang menerapkan revisi…"
                 : isInspire
                   ? chat.length > 0
-                    ? "Minta revisi lanjutan…"
-                    : "Mis. “ganti warna ke biru”, “tambah FAQ”, atau “ganti font ke modern”"
+                    ? "Minta revisi lanjutan… ketik “bantuan” untuk daftar perintah"
+                    : "Mis. “buat tema gelap”, “perbesar judul”, “ganti judul menjadi …”, atau ketik “bantuan”"
                   : chat.length > 0
                     ? "Minta revisi lanjutan…"
                     : "Minta revisi, mis. “perbesar hero” atau “ganti warna ke biru”"

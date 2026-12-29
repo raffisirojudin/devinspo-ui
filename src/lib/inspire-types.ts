@@ -59,6 +59,48 @@ export interface InspireTextEdit {
   from: string;
   /** Replacement text (plain text, escaped when rendered). */
   to: string;
+  /**
+   * When true, replace matching substrings inside any text node instead of
+   * requiring the node's whole text to equal `from` (used by command edits).
+   */
+  partial?: boolean;
+}
+
+export type InspireElementTarget = "hero-title" | "hero-lead" | "cta";
+
+/** Semantic text override for a well-known element (keeps base HTML intact). */
+export interface InspireElementEdit {
+  target: InspireElementTarget;
+  text: string;
+}
+
+/** Text size scale steps (mapped to Tailwind text-* classes). */
+export type InspireScale = "sm" | "lg" | "xl";
+
+/**
+ * Optional fine-grained visual adjustments produced by local commands or
+ * AI refine fallbacks. Every key is optional so older persisted versions stay
+ * valid; an empty object is normalised to undefined.
+ */
+export interface InspireTweaks {
+  /** Shift body/non-heading Tailwind text-size classes. */
+  textScale?: InspireScale;
+  /** Shift heading (h1-h6) Tailwind text-size classes. */
+  headingScale?: InspireScale;
+  /** Shift section padding/margin/gap Tailwind spacing classes. */
+  density?: "compact" | "roomy";
+  /** Shift max-w-* container classes. */
+  container?: "narrow" | "wide";
+  uppercaseHeadings?: boolean;
+  headingWeight?: "light" | "bold" | "black";
+  headingAlign?: "left" | "center" | "right";
+  tracking?: "tight" | "wide";
+  buttons?: "pill" | "square" | "outline" | "big" | "small";
+  /** Target appearance; rendered as a colour-preserving page inversion when it differs from the source. */
+  theme?: "dark" | "light";
+  shadow?: "none" | "soft" | "hard";
+  /** Disable CSS animations/transitions. */
+  motion?: "none";
 }
 
 /** Editable state attached to a version created through Mode Inspirasi. */
@@ -76,8 +118,12 @@ export interface InspireState {
   /** Keys of detected sections that should be hidden (e.g. "4:pricing"). */
   hiddenSections: string[];
   addedSections: InspireAddedSection[];
-  /** Inline text edits made by clicking text in the preview. */
+  /** Inline text edits made by clicking text in the preview or typing commands. */
   textEdits: InspireTextEdit[];
+  /** Semantic text overrides (heading, hero lead, main CTA). */
+  elementEdits?: InspireElementEdit[];
+  /** Fine-grained visual adjustments from commands (scale, dark theme, density, ...). */
+  tweaks?: InspireTweaks;
 }
 
 export interface InspireTonePreset {
@@ -230,13 +276,61 @@ export const INSPIRE_ADD_SECTIONS: { id: InspireAddKind; label: string }[] = [
 ];
 
 export const INSPIRE_REFINE_SUGGESTIONS = [
+  "Buat tema gelap",
   "Ganti warna utama ke biru",
+  "Perbesar judul",
   "Buat sudut lebih lembut",
-  "Ganti font ke modern",
-  "Tambah bagian testimoni",
+  "Ganti font ke editorial",
   "Tambah bagian FAQ",
+  "Tambah bagian testimoni",
   "Hapus bagian pricing",
 ];
+
+export const INSPIRE_ELEMENT_LABELS: Record<InspireElementTarget, string> = {
+  "hero-title": "Judul hero",
+  "hero-lead": "Deskripsi hero",
+  cta: "Tombol utama",
+};
+
+/** Human-readable labels for active tweak chips in the panel. */
+export function describeInspireTweak(key: keyof InspireTweaks, value: InspireTweaks[keyof InspireTweaks]): string {
+  switch (key) {
+    case "textScale":
+      return value === "sm" ? "Teks lebih kecil" : value === "lg" ? "Teks lebih besar" : "Teks ekstra besar";
+    case "headingScale":
+      return value === "sm" ? "Judul lebih kecil" : value === "lg" ? "Judul lebih besar" : "Judul ekstra besar";
+    case "density":
+      return value === "compact" ? "Tampilan rapat" : "Tampilan lega";
+    case "container":
+      return value === "narrow" ? "Konten lebih sempit" : "Konten lebih lebar";
+    case "uppercaseHeadings":
+      return "Judul kapital";
+    case "headingWeight":
+      return value === "light" ? "Judul lebih tipis" : value === "bold" ? "Judul lebih tebal" : "Judul sangat tebal";
+    case "headingAlign":
+      return value === "center" ? "Judul rata tengah" : value === "right" ? "Judul rata kanan" : "Judul rata kiri";
+    case "tracking":
+      return value === "tight" ? "Huruf lebih rapat" : "Huruf lebih renggang";
+    case "buttons":
+      return value === "pill"
+        ? "Tombol kapsul"
+        : value === "square"
+          ? "Tombol kotak"
+          : value === "outline"
+            ? "Tombol outline"
+            : value === "big"
+              ? "Tombol lebih besar"
+              : "Tombol lebih kecil";
+    case "theme":
+      return value === "dark" ? "Tema gelap" : "Tema terang";
+    case "shadow":
+      return value === "none" ? "Tanpa bayangan" : value === "soft" ? "Bayangan lembut" : "Bayangan keras";
+    case "motion":
+      return "Animasi dimatikan";
+    default:
+      return key;
+  }
+}
 
 /** Maximum characters accepted when pasting source code. */
 export const INSPIRE_MAX_CHARS = 100000;

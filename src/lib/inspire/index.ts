@@ -11,10 +11,13 @@ export { inspireHtmlToJsx } from "./jsx";
 export {
   INSPIRE_EDITOR_MARK,
   addInspireTextEdit,
+  applyElementEdits,
   applyTextEdits,
   effectiveInspireColors,
   injectTextEditor,
+  locateInspireElement,
   renderInspireHtml,
   stripInspireOverrides,
+  type InspireElementLocation,
   type RenderInspireOptions,
 } from "./transform";

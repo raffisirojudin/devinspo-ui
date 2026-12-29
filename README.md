@@ -10,14 +10,15 @@ Platform inspirasi desain sekaligus generator landing page: tulis brief dalam ba
 - **Prompt + quick selectors** — 6 gaya visual (Minimalist, Glassmorphism, Brutalism, Corporate, Modern Dark, Retro), 5 kategori (SaaS, Portfolio, E-Commerce, Agency, Event), 10 palet + warna hex kustom, dan kolom referensi gaya.
   - Kata kunci di prompt mengalahkan selector, kecuali selector yang diklik manual (terkunci sampai prompt diubah).
 - **Mode Inspirasi** — tempel kode HTML/Tailwind situs atau template open source, unggah file `.html`, atau ubah desain aktif menjadi sumber inspirasi. Pengguna bisa mengganti tone warna (8 preset, asli, atau dua warna hex kustom), geometri sudut (tajam, lembut, bulat, kapsul, brutal), font (modern, editorial, tech, elegan, ramah), menampilkan/menyembunyikan bagian yang terdeteksi, menambah 10 jenis bagian baru (fitur, statistik, harga, testimoni, FAQ, CTA, proses, tim, galeri, kontak), serta menghapusnya — semuanya diproses di browser dan langsung tampil di kanvas tanpa reload iframe.
+  - **Perintah lokal yang luas** — selain kontrol panel, ketik perintah di kolom refine: tema (`buat tema gelap`, `tema terang`, `tema asli`), ukuran (`perbesar judul`, `perkecil teks`), kepadatan & lebar (`tampilan lebih lega`, `konten lebih lebar`), gaya judul (`judul kapital`, `judul lebih tebal`, `judul rata tengah`), spasi huruf (`huruf lebih rapat`), tombol (`tombol jadi kapsul/kotak/outline/lebih besar`), bayangan (`tanpa bayangan`, `bayangan lembut/keras`), animasi (`matikan animasi`), warna aksen & hex/rgb (`warna aksen #f97316`), bagian (`tambah bagian harga dan FAQ`, `hapus bagian kedua`, `tampilkan lagi`, `sembunyikan semua bagian`), edit teks (`ganti judul menjadi …`, `ubah deskripsi menjadi …`, `ganti tombol utama menjadi …`, `ganti teks 'Mulai' menjadi 'Coba'`), serta reset (`reset edit teks`, `reset warna`, `reset semua`). Beberapa perintah bisa digabung dengan `dan`/`lalu`/koma; perintah yang tidak dikenali selalu dijawab dengan saran, dan `bantuan` menampilkan daftar lengkap. Penyesuaian aktif tampil sebagai chip di panel Mode Inspirasi dan bisa dihapus satu per satu.
 - **Edit teks langsung di pratinjau** — pada versi Mode Inspirasi, tombol `Edit teks` mengaktifkan klik-teks-untuk-mengubah (contenteditable di iframe sandbox, dikirim ke host lewat `postMessage` tervalidasi); hasil tersimpan sebagai edit teks, bisa di-reset, dan ikut terbawa ke HTML/JSX serta refine.
 - **Live preview tersandbox** — iframe `srcDoc` dengan `sandbox="allow-scripts"`, toggle viewport **Desktop / Tablet / Mobile**, skeleton saat generasi.
-- **Refine / follow-up chat** — minta revisi spesifik ("perbesar hero", "ganti warna utama ke biru", "tambah section FAQ", dst.) dengan balasan asisten dan riwayat percakapan. Untuk versi Mode Inspirasi, refine memakai AI bila aktif (konteks HTML kanvas dikirim ke AI) atau parser instruksi lokal (tone, sudut, font, tambah/hapus bagian, ganti teks) tanpa memanggil generator ulang.
+- **Refine / follow-up chat** — minta revisi spesifik ("perbesar hero", "ganti warna utama ke biru", "tambah section FAQ", dst.) dengan balasan asisten dan riwayat percakapan. Untuk versi Mode Inspirasi, refine memakai AI bila aktif (konteks HTML kanvas dikirim ke AI) atau parser instruksi lokal (tema, warna, sudut, font, skala teks, kepadatan, tombol, bayangan, animasi, bagian, edit teks, reset, dan multi-perintah) tanpa memanggil generator ulang.
 - **Undo / Redo / Riwayat versi** — hingga 8 versi terakhir, bisa dikembalikan kapan saja (tombol atau `Ctrl/⌘+Z`, `Ctrl/⌘+Shift+Z`).
 - **Code viewer** — syntax highlighting Prism (HTML & JSX), nomor baris, streaming kode saat proses berjalan.
 - **Copy & Download** — salin/unduh `.html` atau `.jsx` sesuai tab & format yang aktif.
 - **Galeri inspirasi lokal** — simpan desain favorit (maks. 12) ke `localStorage`, muat kembali ke kanvas, atau hapus.
-- **Persistensi** — input, riwayat versi, chat, galeri, mode panel aktif, dan preferensi viewport tersimpan di browser. State Mode Inspirasi (kode sumber, tone, geometri, font, bagian tersembunyi/tambahan, edit teks) ikut tersimpan per versi dan di galeri; draf textarea tidak dipersist.
+- **Persistensi** — input, riwayat versi, chat, galeri, mode panel aktif, dan preferensi viewport tersimpan di browser. State Mode Inspirasi (kode sumber, tone, geometri, font, bagian tersembunyi/tambahan, edit teks, edit elemen semantik, dan penyesuaian tampilan) ikut tersimpan per versi dan di galeri; draf textarea tidak dipersist.
 - **Mode AI aman (opsional)** — dibuka dengan password lewat badge di kanan atas; sesi cookie HttpOnly + Secure + SameSite=Strict bertanda tangan HMAC, rate limit login per IP, kuota harian per sesi/IP/global di Upstash Redis, failover provider otomatis, dan fallback ke mesin lokal saat terkunci, kuota habis, atau AI gagal.
 
 ## Menjalankan
@@ -138,9 +139,9 @@ src/
 │  ├─ inspire-samples.ts       # 2 sampel statis orisinal (Contoh SaaS, Contoh Toko)
 │  ├─ inspire/                 # engine Mode Inspirasi (client-side):
 │  │  ├─ analysis.ts           # parser pohon HTML, deteksi section, normalisasi, analisis warna/font, spec
-│  │  ├─ transform.ts          # render HTML (tone/geometri/font/bagian/edit teks), inject editor teks
+│  │  ├─ transform.ts          # render HTML (tone/geometri/font/bagian/edit teks & elemen/tweaks visual), inject editor teks
 │  │  ├─ sections.ts           # 10 generator bagian tambahan dengan CSS scoped
-│  │  ├─ commands.ts           # parser instruksi refine lokal Mode Inspirasi
+│  │  ├─ commands.ts           # parser instruksi refine lokal Mode Inspirasi (multi-perintah, tweak, bantuan)
 │  │  └─ jsx.ts                # konversi HTML Mode Inspirasi -> React JSX
 │  ├─ parser.ts                # parsePrompt -> DesignSpec, applyRefine(spec, instruksi)
 │  ├─ generator/               # mesin lokal: VNode tree -> HTML (Tailwind CDN) + JSX
@@ -180,7 +181,7 @@ Respons berupa **stream teks** (`text/plain`) berisi kode final (tanpa penjelasa
 - Mesin lokal deterministik dan berbasis aturan — variasi copy/layout terbatas pada preset; kualitas desain bebas terbuka saat memakai provider AI.
 - Tailwind di HTML hasil memakai Play CDN, jadi pratinjau dan file hasil membutuhkan koneksi internet untuk memuat `cdn.tailwindcss.com`.
 - Riwayat versi dan galeri disimpan di `localStorage` browser (maks. 8 versi, 12 galeri) dan bisa terhapus jika kuota/penyimpanan dibersihkan.
-- Refine lokal hanya memahami instruksi yang dikenali; instruksi lain dibalas dengan penjelasan tanpa membuat versi baru.
+- Refine lokal Mode Inspirasi hanya memahami instruksi yang dikenali (ketik `bantuan` untuk daftar perintah); instruksi lain dibalas dengan saran perintah tanpa membuat versi baru. Perintah teks yang tidak persis sama dengan satu simpul teks akan diterapkan sebagai penggantian sebagian (case-insensitive) di seluruh teks halaman.
 
 ## Lisensi
 
