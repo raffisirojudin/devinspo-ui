@@ -279,7 +279,8 @@ function escapeRegExp(value: string): string {
  */
 export function replaceTextNode(html: string, from: string, to: string, partial = false): { html: string; count: number } {
   const target = from.trim();
-  if (!target || target === to.trim()) return { html, count: 0 };
+  const replacement = to.trim();
+  if (!target || target === replacement) return { html, count: 0 };
   let count = 0;
   const matcher = partial ? new RegExp(escapeRegExp(target), "gi") : null;
   const next = html.replace(
@@ -312,7 +313,7 @@ export function replaceTextNode(html: string, from: string, to: string, partial 
 export function applyTextEdits(html: string, edits: InspireTextEdit[]): string {
   let out = html;
   for (const edit of edits) {
-    if (!edit.from.trim() || !edit.to.trim() || edit.from.trim() === edit.to.trim()) continue;
+    if (!edit.from.trim() || edit.from.trim() === edit.to.trim()) continue;
     const result = replaceTextNode(out, edit.from, edit.to, Boolean(edit.partial));
     if (result.count > 0) out = result.html;
   }
@@ -328,7 +329,7 @@ export function addInspireTextEdit(
 ): InspireTextEdit[] {
   const source = from.trim();
   const target = to.trim();
-  if (!source || !target || source === target) return edits;
+  if (!source || source === target) return edits;
 
   if (!partial) {
     const index = edits.findIndex((edit) => !edit.partial && (edit.from === source || edit.to === source));
@@ -758,113 +759,231 @@ export const INSPIRE_EDITOR_MARK = "data-devinspo-text-editor";
 
 const TEXT_EDITOR_SCRIPT = `<script ${INSPIRE_EDITOR_MARK}>
 (function () {
-  var SEL = 'h1,h2,h3,h4,h5,h6,p,a,button,li,span,strong,em,label,blockquote,figcaption,small,dt,dd,summary,td,th';
+  var HOST = 'devinspo-inspire-host';
+  var SOURCE = 'devinspo-inspire';
+  var SEL = 'h1,h2,h3,h4,h5,h6,p,a,button,li,span,strong,em,b,label,blockquote,figcaption,small,dt,dd,summary,td,th';
+  var editMode = false;
   var active = null;
-  var original = '';
+  var hoverEl = null;
   var style = document.createElement('style');
-  style.textContent = SEL + '{cursor:text !important}';
+  style.textContent =
+    'html.dvs-edit-mode, html.dvs-edit-mode body, html.dvs-edit-mode body * { cursor: text !important; }' +
+    '[data-insp-editing="1"] { outline: 2px solid #8b5cf6 !important; outline-offset: 3px !important; border-radius: 4px; background-color: rgba(139,92,246,.10) !important; }';
   (document.head || document.documentElement).appendChild(style);
-  function leaf(el) {
-    if (!el || !el.closest) return null;
-    var target = el.closest(SEL);
-    if (!target) return null;
-    if (target.children.length > 0) {
-      var kids = target.querySelectorAll(SEL);
-      var found = null;
-      for (var i = kids.length - 1; i >= 0; i--) {
-        if (kids[i].children.length === 0 && (kids[i].textContent || '').trim()) { found = kids[i]; break; }
-      }
-      target = found;
+  if (document.documentElement) document.documentElement.setAttribute('data-devinspo-editor-ready', '1');
+
+  function normalize(value) {
+    return String(value || '').replace(/\\s+/g, ' ').trim();
+  }
+
+  function blocked(node) {
+    var el = node && node.nodeType === 3 ? node.parentElement : node;
+    if (!el || !el.closest) return true;
+    return !!el.closest('script,style,noscript,template,svg,math,textarea,select,option');
+  }
+
+  function caretAt(x, y) {
+    var range = null;
+    if (document.caretRangeFromPoint) {
+      try { range = document.caretRangeFromPoint(x, y); } catch (err) { range = null; }
     }
-    if (!target) return null;
-    if (target.closest('script,style,noscript')) return null;
-    var text = (target.textContent || '').trim();
-    if (!text || text.length > 500) return null;
+    if (range && range.startContainer) {
+      return { node: range.startContainer, offset: range.startOffset };
+    }
+    if (document.caretPositionFromPoint) {
+      try {
+        var pos = document.caretPositionFromPoint(x, y);
+        if (pos && pos.offsetNode) return { node: pos.offsetNode, offset: pos.offset };
+      } catch (err) {}
+    }
+    return null;
+  }
+
+  function textTargetAt(x, y, fallbackEl) {
+    var hit = caretAt(x, y);
+    var node = hit && hit.node ? hit.node : null;
+    var offset = hit ? hit.offset : 0;
+    if (node && node.nodeType !== 3) {
+      var candidate = null;
+      if (node.childNodes && node.childNodes.length) {
+        candidate = node.childNodes[Math.min(offset, node.childNodes.length - 1)];
+        while (candidate && candidate.nodeType !== 3 && candidate.firstChild) candidate = candidate.firstChild;
+      }
+      node = candidate && candidate.nodeType === 3 ? candidate : null;
+      offset = 0;
+    }
+    if ((!node || node.nodeType !== 3) && fallbackEl && fallbackEl.nodeType === 1) {
+      var walker = document.createTreeWalker(fallbackEl, NodeFilter.SHOW_TEXT, null);
+      var first = null;
+      var last = null;
+      var cur;
+      while ((cur = walker.nextNode())) {
+        if (!normalize(cur.nodeValue)) continue;
+        if (!first) first = cur;
+        last = cur;
+      }
+      node = last || first;
+      offset = node ? (node.nodeValue || '').length : 0;
+    }
+    return { node: node, offset: offset };
+  }
+
+  function hoverTargetAt(x, y) {
+    var hit = caretAt(x, y);
+    var node = hit && hit.node ? hit.node : null;
+    var el = node ? (node.nodeType === 3 ? node.parentElement : node) : null;
+    if (!el) return null;
+    var target = el.closest(SEL) || (el !== document.body && el !== document.documentElement ? el : null);
+    if (!target || blocked(target)) return null;
     return target;
   }
+
   function clearHover() {
-    var hovered = document.querySelectorAll('[data-insp-hover]');
-    for (var i = 0; i < hovered.length; i++) {
-      if (hovered[i] === active) continue;
-      hovered[i].style.outline = '';
-      hovered[i].style.outlineOffset = '';
-      hovered[i].removeAttribute('data-insp-hover');
-    }
+    if (!hoverEl) return;
+    hoverEl.style.outline = '';
+    hoverEl.style.outlineOffset = '';
+    hoverEl.removeAttribute('data-insp-hover');
+    hoverEl = null;
   }
+
   document.addEventListener('mouseover', function (ev) {
-    if (active) return;
-    var el = leaf(ev.target);
-    if (!el) return;
+    if (!editMode || active) return;
+    var el = hoverTargetAt(ev.clientX, ev.clientY);
+    if (!el) { clearHover(); return; }
+    if (hoverEl === el) return;
+    clearHover();
+    hoverEl = el;
     el.setAttribute('data-insp-hover', '1');
     el.style.outline = '1.5px dashed rgba(139,92,246,.8)';
     el.style.outlineOffset = '3px';
   });
   document.addEventListener('mouseout', function (ev) {
-    if (active) return;
-    var el = ev.target && ev.target.closest ? ev.target.closest('[data-insp-hover]') : null;
-    if (el && el !== active) {
-      el.style.outline = '';
-      el.style.outlineOffset = '';
-      el.removeAttribute('data-insp-hover');
-    }
+    if (!editMode || active || !hoverEl) return;
+    var next = ev.relatedTarget;
+    if (next && hoverEl.contains && hoverEl.contains(next)) return;
+    clearHover();
   });
+
   function finish(save) {
     if (!active) return;
-    var el = active;
+    var rec = active;
     active = null;
-    el.removeAttribute('contenteditable');
-    el.removeAttribute('data-insp-editing');
-    el.style.outline = '';
-    el.style.outlineOffset = '';
-    el.style.cursor = '';
-    var text = (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
-    if (!save || !text) { el.textContent = original; return; }
-    if (text === original) return;
+    var wrapper = rec.wrapper;
+    try { wrapper.removeEventListener('blur', rec.onBlur); } catch (err) {}
+    var text = save ? normalize(wrapper.textContent || '') : rec.original;
+    var node = rec.node;
+    var container = wrapper.parentNode;
+    if (container) container.replaceChild(node, wrapper);
+    node.nodeValue = save ? rec.lead + text + rec.trail : rec.raw;
+    if (!save || text === rec.original) return;
     try {
-      parent.postMessage({ source: 'devinspo-inspire', type: 'text-edit', original: original, text: text }, '*');
+      window.parent.postMessage({ source: SOURCE, type: 'text-edit', original: rec.original, text: text }, '*');
     } catch (err) {}
   }
+
+  function beginEdit(ev) {
+    if (active) return false;
+    var target = textTargetAt(ev.clientX, ev.clientY, ev.target);
+    var node = target.node;
+    if (!node || node.nodeType !== 3 || blocked(node)) return false;
+    var raw = node.nodeValue || '';
+    var original = normalize(raw);
+    if (!original || original.length > 400) return false;
+    var parent = node.parentNode;
+    if (!parent) return false;
+    var wrapper = document.createElement('span');
+    wrapper.setAttribute('data-insp-editing', '1');
+    wrapper.setAttribute('spellcheck', 'false');
+    parent.insertBefore(wrapper, node);
+    wrapper.appendChild(node);
+    try { wrapper.contentEditable = 'plaintext-only'; } catch (err) { wrapper.contentEditable = 'true'; }
+    if (!wrapper.isContentEditable) wrapper.setAttribute('contenteditable', 'true');
+    var lead = (/^\\s*/.exec(raw) || [''])[0];
+    var trail = (/\\s*$/.exec(raw) || [''])[0];
+    var rec = { wrapper: wrapper, node: node, raw: raw, original: original, lead: lead, trail: trail, onBlur: null };
+    rec.onBlur = function () { if (active === rec) finish(true); };
+    wrapper.addEventListener('blur', rec.onBlur);
+    active = rec;
+    clearHover();
+    try { wrapper.focus({ preventScroll: true }); } catch (err) { try { wrapper.focus(); } catch (err2) {} }
+    try {
+      var range = document.createRange();
+      var max = (node.nodeValue || '').length;
+      var off = Math.max(0, Math.min(max, target.offset));
+      range.setStart(node, off);
+      range.collapse(true);
+      var sel = window.getSelection();
+      if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+    } catch (err) {}
+    return true;
+  }
+
   document.addEventListener('keydown', function (ev) {
     if (!active) return;
-    if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); active.blur(); }
-    else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
-  });
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      finish(true);
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      finish(false);
+    }
+  }, true);
+
+  document.addEventListener('paste', function (ev) {
+    if (!active || !ev.clipboardData) return;
+    var text = ev.clipboardData.getData('text/plain');
+    if (!text) return;
+    ev.preventDefault();
+    text = text.replace(/\\s+/g, ' ');
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    var range = sel.getRangeAt(0);
+    range.deleteContents();
+    var textNode = document.createTextNode(text);
+    range.insertNode(textNode);
+    range.setStartAfter(textNode);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }, true);
+
   document.addEventListener('click', function (ev) {
     if (active) {
-      if (ev.target === active || (active.contains && active.contains(ev.target))) {
+      if (ev.target === active.wrapper || (active.wrapper.contains && active.wrapper.contains(ev.target))) {
         ev.preventDefault();
         ev.stopPropagation();
         return;
       }
       finish(true);
     }
-    var el = leaf(ev.target);
-    if (!el) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    clearHover();
-    active = el;
-    original = (el.textContent || '').trim();
-    el.setAttribute('contenteditable', 'true');
-    el.setAttribute('data-insp-editing', '1');
-    el.removeAttribute('data-insp-hover');
-    el.style.outline = '2px solid #8b5cf6';
-    el.style.outlineOffset = '3px';
-    el.style.cursor = 'text';
-    el.addEventListener('blur', function onBlur() {
-      el.removeEventListener('blur', onBlur);
-      if (active === el) finish(true);
-    });
-    try { el.focus(); } catch (err) {}
+    if (ev.button !== undefined && ev.button !== 0) return;
+    if (!editMode && ev.detail < 2) return;
+    if (beginEdit(ev)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
   }, true);
+
   window.addEventListener('message', function (ev) {
     var data = ev.data;
-    if (data && data.source === 'devinspo-inspire-host' && data.type === 'cancel-edit') finish(false);
+    if (!data || data.source !== HOST) return;
+    if (data.type === 'set-edit-mode') {
+      editMode = !!data.active;
+      if (document.documentElement) document.documentElement.classList.toggle('dvs-edit-mode', editMode);
+      if (!editMode) {
+        clearHover();
+        if (active) finish(true);
+      }
+    } else if (data.type === 'cancel-edit') {
+      finish(false);
+    }
   });
 })();
 </script>`;
 
-/** Inject the click-to-edit text bridge script into preview HTML only. */
+/** Inject the click/double-click text editor bridge script into preview HTML only. */
 export function injectTextEditor(html: string): string {
   if (!html || html.includes(INSPIRE_EDITOR_MARK)) return html;
   const lower = html.toLowerCase();

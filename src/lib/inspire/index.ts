@@ -17,6 +17,7 @@ export {
   injectTextEditor,
   locateInspireElement,
   renderInspireHtml,
+  replaceTextNode,
   stripInspireOverrides,
   type InspireElementLocation,
   type RenderInspireOptions,

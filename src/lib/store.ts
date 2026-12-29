@@ -14,6 +14,7 @@ import {
   inspireHtmlToJsx,
   normalizeInspireSource,
   renderInspireHtml,
+  replaceTextNode,
   stripInspireOverrides,
 } from "./inspire";
 import {
@@ -158,7 +159,7 @@ interface WorkspaceState {
   toggleInspireSection: (key: string) => void;
   addInspireSection: (kind: InspireAddKind) => void;
   removeInspireSection: (id: string) => void;
-  updateInspireText: (from: string, to: string) => void;
+  updatePreviewText: (from: string, to: string) => void;
   clearInspireTextEdits: () => void;
   undo: () => void;
   redo: () => void;
@@ -686,24 +687,59 @@ export const useWorkspace = create<WorkspaceState>()(
           );
         },
 
-        updateInspireText: (from, to) => {
+        updatePreviewText: (from, to) => {
           const s = get();
+          if (s.generating) return;
           const current = s.versions[s.currentIndex];
-          if (!current?.inspire) return;
-          const source = from.trim();
-          const target = to.trim();
-          if (!source || !target || source === target) return;
-          const edits = addInspireTextEdit(current.inspire.textEdits, source, target);
-          const nextState: InspireState = { ...current.inspire, textEdits: edits };
-          const html = renderInspireHtml(nextState);
-          if (html === current.html) return;
-          pushInspireVersion(
-            makeInspireVersion(current, nextState, {
-              summary: `Edit teks: “${source.slice(0, 28)}” → “${target.slice(0, 28)}”`,
-              html,
-            }),
-            { toastText: "Teks diperbarui." },
-          );
+          if (!current) return;
+          const source = from.replace(/\s+/g, " ").trim();
+          const target = to.replace(/\s+/g, " ").trim();
+          if (!source || source === target) return;
+          const changeLabel = target
+            ? `“${source.slice(0, 28)}” → “${target.slice(0, 28)}”`
+            : `“${source.slice(0, 28)}” dihapus`;
+
+          if (current.inspire) {
+            const edits = addInspireTextEdit(current.inspire.textEdits, source, target);
+            if (edits === current.inspire.textEdits) return;
+            const nextState: InspireState = { ...current.inspire, textEdits: edits };
+            const html = renderInspireHtml(nextState);
+            if (html === current.html) {
+              toast("Teks tidak ditemukan di kode sumber.", "info");
+              return;
+            }
+            pushInspireVersion(
+              makeInspireVersion(current, nextState, { summary: `Edit teks: ${changeLabel}`, html }),
+              { toastText: "Teks diperbarui." },
+            );
+            return;
+          }
+
+          const result = replaceTextNode(current.html, source, target);
+          if (result.count === 0) {
+            toast("Teks tidak ditemukan di kode sumber.", "info");
+            return;
+          }
+          const version: DesignVersion = {
+            ...current,
+            id: makeId(),
+            html: result.html,
+            jsx: undefined,
+            summary: `Edit teks: ${changeLabel}`,
+            createdAt: Date.now(),
+            inspire: undefined,
+          };
+          const latest = get();
+          const base = latest.versions.slice(0, latest.currentIndex + 1);
+          const versions = [...base, version].slice(-MAX_VERSIONS);
+          set({
+            versions,
+            currentIndex: versions.length - 1,
+            streamText: "",
+            convertingJsxFor: null,
+            jsxErrorFor: null,
+          });
+          toast("Teks diperbarui.", "success");
         },
 
         clearInspireTextEdits: () => {

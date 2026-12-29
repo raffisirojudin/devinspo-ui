@@ -27,6 +27,12 @@ const DEVICES: { id: DeviceId; label: string; hint: string; icon: ComponentType<
 
 const DEMO_STYLES = ["minimalist", "glassmorphism", "brutalism", "corporate", "modern-dark", "retro"] as const;
 
+const EDITOR_HOST_SOURCE = "devinspo-inspire-host";
+
+function sendEditMode(iframe: HTMLIFrameElement | null, active: boolean) {
+  iframe?.contentWindow?.postMessage({ source: EDITOR_HOST_SOURCE, type: "set-edit-mode", active }, "*");
+}
+
 function BrowserDots() {
   return (
     <span className="flex shrink-0 items-center gap-1.5" aria-hidden="true">
@@ -252,25 +258,31 @@ export default function PreviewPane() {
   const generatingKind = useWorkspace((s) => s.generatingKind);
   const device = useWorkspace((s) => s.device);
   const setDevice = useWorkspace((s) => s.setDevice);
+  const lineageId = useWorkspace((s) => s.versions[0]?.id ?? "");
   // Track which preview has finished loading (Tailwind CDN + fonts) so we can cover the blank flash.
   const [loadedId, setLoadedId] = useState<string | null>(null);
-  // Inline edit mode is tied to the preview key, so switching source (import/AI/history) leaves it automatically.
+  // Inline edit mode follows the source lineage, so direct text edits that add a version keep it active.
   const [editMode, setEditMode] = useState<{ key: string; active: boolean }>({ key: "", active: false });
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   /* Inspirasi versions keep one iframe across visual edits so the canvas does not reload/flash. */
   const previewKey = current ? (current.inspire ? current.inspire.sourceId : current.id) : "";
-  const canEditText = !!current?.inspire;
-  const editingSelected = editMode.active && editMode.key === previewKey;
+  const editKey = current ? (current.inspire ? `inspire:${current.inspire.sourceId}` : `lineage:${lineageId}`) : "";
+  const canEditText = !!current;
+  const editingSelected = editMode.active && editMode.key === editKey;
   const editingActive = editingSelected && canEditText && !generating;
 
   const toggleEditMode = () => {
-    setEditMode((prev) => ({ key: previewKey, active: prev.key === previewKey ? !prev.active : true }));
+    setEditMode((prev) => ({ key: editKey, active: prev.key === editKey ? !prev.active : true }));
   };
+
+  // Tell the preview bridge whether single-click editing is enabled (double-click always works).
+  useEffect(() => {
+    sendEditMode(iframeRef.current, editingActive);
+  }, [editingActive]);
 
   // Receive inline text edits from the sandboxed preview iframe.
   useEffect(() => {
-    if (!editingSelected) return;
     const onMessage = (event: MessageEvent) => {
       const iframe = iframeRef.current;
       if (!iframe || event.source !== iframe.contentWindow) return;
@@ -278,25 +290,24 @@ export default function PreviewPane() {
       if (!data || data.source !== "devinspo-inspire" || data.type !== "text-edit") return;
       if (typeof data.original !== "string" || typeof data.text !== "string") return;
       const state = useWorkspace.getState();
-      if (!state.versions[state.currentIndex]?.inspire) return;
+      if (state.generating || !state.versions[state.currentIndex]) return;
       const original = data.original.replace(/\s+/g, " ").trim();
       const text = data.text.replace(/\s+/g, " ").trim();
-      if (!original || !text || original === text) return;
+      if (!original || original === text) return;
       if (data.original.length > 400 || data.text.length > 600) {
         state.showToast("Teks terlalu panjang untuk diedit langsung (maks. 600 karakter).", "info");
         return;
       }
-      state.updateInspireText(data.original, data.text);
+      state.updatePreviewText(data.original, data.text);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [editingSelected]);
+  }, []);
 
   const previewHtml = useMemo(() => {
     if (!current) return "";
-    const base = injectPreviewGuards(current.html);
-    return editingActive ? injectTextEditor(base) : base;
-  }, [current, editingActive]);
+    return injectTextEditor(injectPreviewGuards(current.html));
+  }, [current]);
 
   if (!current) {
     return generating ? <GeneratingSkeleton /> : <EmptyState />;
@@ -343,21 +354,28 @@ export default function PreviewPane() {
           {DEVICES.find((d) => d.id === device)?.hint}
         </span>
         {canEditText && !generating && (
-          <button
-            type="button"
-            aria-pressed={editingActive}
-            onClick={toggleEditMode}
-            title="Klik teks di pratinjau untuk mengubahnya langsung"
-            className={cx(
-              "inline-flex h-[34px] items-center gap-1.5 rounded-xl border px-2.5 text-[11.5px] font-semibold transition",
-              editingActive
-                ? "border-violet-400/60 bg-violet-500/20 text-violet-50 ring-1 ring-violet-400/25"
-                : "border-white/[0.08] bg-white/[0.03] text-zinc-300 hover:border-violet-400/40 hover:bg-violet-500/10 hover:text-violet-100",
+          <>
+            <button
+              type="button"
+              aria-pressed={editingActive}
+              onClick={toggleEditMode}
+              title="Klik teks di pratinjau untuk mengubahnya langsung. Klik dua kali teks kapan saja untuk edit cepat."
+              className={cx(
+                "inline-flex h-[34px] items-center gap-1.5 rounded-xl border px-2.5 text-[11.5px] font-semibold transition",
+                editingActive
+                  ? "border-violet-400/60 bg-violet-500/20 text-violet-50 ring-1 ring-violet-400/25"
+                  : "border-white/[0.08] bg-white/[0.03] text-zinc-300 hover:border-violet-400/40 hover:bg-violet-500/10 hover:text-violet-100",
+              )}
+            >
+              <MousePointerClick className="h-3.5 w-3.5" />
+              {editingActive ? "Selesai Edit" : "Edit teks"}
+            </button>
+            {!editingActive && (
+              <span className="hidden items-center text-[10.5px] text-zinc-500 xl:inline-flex">
+                Klik dua kali teks di pratinjau untuk edit langsung
+              </span>
             )}
-          >
-            <MousePointerClick className="h-3.5 w-3.5" />
-            {editingActive ? "Selesai Edit" : "Edit teks"}
-          </button>
+          </>
         )}
       </div>
 
@@ -365,7 +383,7 @@ export default function PreviewPane() {
         <div className="flex shrink-0 animate-fade-in items-center justify-center px-4 pb-1">
           <p className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/25 bg-violet-500/[0.1] px-3 py-1 text-[11px] text-violet-100">
             <Layers className="h-3 w-3" />
-            Mode edit teks aktif — klik teks di pratinjau, Enter untuk simpan, Esc untuk batal.
+            Mode edit teks aktif — klik teks di pratinjau, ketik/hapus langsung, Enter simpan, Esc batal.
           </p>
         </div>
       )}
@@ -419,7 +437,10 @@ export default function PreviewPane() {
                 srcDoc={previewHtml}
                 sandbox="allow-scripts"
                 loading="eager"
-                onLoad={() => setLoadedId(previewKey)}
+                onLoad={() => {
+                  setLoadedId(previewKey);
+                  sendEditMode(iframeRef.current, editingActive);
+                }}
                 className={cx(
                   "absolute inset-0 h-full w-full border-0 bg-white",
                   device === "mobile" && "rounded-b-[1.65rem]",
