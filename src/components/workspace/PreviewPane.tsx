@@ -6,6 +6,7 @@ import {
   Layers,
   LoaderCircle,
   Monitor,
+  MousePointer2,
   MousePointerClick,
   Smartphone,
   Tablet,
@@ -14,9 +15,10 @@ import {
 import { cx } from "@/lib/cx";
 import { formatBytes } from "@/lib/format";
 import { injectPreviewGuards } from "@/lib/generator/script";
-import { injectTextEditor } from "@/lib/inspire";
+import { annotatePreviewSections, injectTextEditor, renderInspireHtml } from "@/lib/inspire";
 import { useWorkspace } from "@/lib/store";
 import type { DeviceId } from "@/lib/types";
+import ElementToolbar, { type SelectedElement } from "./ElementToolbar";
 import { StyleSwatch } from "./StyleSwatch";
 
 const DEVICES: { id: DeviceId; label: string; hint: string; icon: ComponentType<{ className?: string }> }[] = [
@@ -31,6 +33,38 @@ const EDITOR_HOST_SOURCE = "devinspo-inspire-host";
 
 function sendEditMode(iframe: HTMLIFrameElement | null, active: boolean) {
   iframe?.contentWindow?.postMessage({ source: EDITOR_HOST_SOURCE, type: "set-edit-mode", active }, "*");
+}
+
+function sendSelectMode(iframe: HTMLIFrameElement | null, active: boolean) {
+  iframe?.contentWindow?.postMessage({ source: EDITOR_HOST_SOURCE, type: "set-select-mode", active }, "*");
+}
+
+function sendSelectedElement(iframe: HTMLIFrameElement | null, selector: string) {
+  iframe?.contentWindow?.postMessage({ source: EDITOR_HOST_SOURCE, type: "select-element", selector }, "*");
+}
+
+function parseSelectedElement(data: Record<string, unknown>): SelectedElement | null {
+  if (typeof data.selector !== "string" || typeof data.tag !== "string") return null;
+  if (!/^[a-z0-9:()>\s-]+$/i.test(data.selector) || data.selector.length > 600) return null;
+  const hex = (value: unknown, fallback: string): string =>
+    typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+  const align = data.textAlign === "center" || data.textAlign === "right" ? data.textAlign : "left";
+  const fontSize = typeof data.fontSize === "string" && /^\d{1,3}px$/.test(data.fontSize) ? data.fontSize : "16px";
+  return {
+    selector: data.selector,
+    tag: data.tag.slice(0, 24),
+    label: typeof data.label === "string" ? data.label.slice(0, 120) : "",
+    text: typeof data.text === "string" ? data.text.slice(0, 160) : "",
+    color: hex(data.color, "#000000"),
+    background: hex(data.background, ""),
+    fontSize,
+    fontWeight: typeof data.fontWeight === "string" ? data.fontWeight : "400",
+    textAlign: align,
+    src: typeof data.src === "string" ? data.src.slice(0, 2_500_000) : "",
+    alt: typeof data.alt === "string" ? data.alt.slice(0, 160) : "",
+    blockKey: typeof data.blockKey === "string" ? data.blockKey.slice(0, 120) : "",
+    addedId: typeof data.addedId === "string" ? data.addedId.slice(0, 120) : "",
+  };
 }
 
 function BrowserDots() {
@@ -258,11 +292,15 @@ export default function PreviewPane() {
   const generatingKind = useWorkspace((s) => s.generatingKind);
   const device = useWorkspace((s) => s.device);
   const setDevice = useWorkspace((s) => s.setDevice);
-  const lineageId = useWorkspace((s) => s.versions[0]?.id ?? "");
+  // Direct HTML edits keep a lineage id so the active edit mode survives the new version.
+  const lineageId = current?.lineageId ?? current?.id ?? "";
   // Track which preview has finished loading (Tailwind CDN + fonts) so we can cover the blank flash.
   const [loadedId, setLoadedId] = useState<string | null>(null);
   // Inline edit mode follows the source lineage, so direct text edits that add a version keep it active.
   const [editMode, setEditMode] = useState<{ key: string; active: boolean }>({ key: "", active: false });
+  // Element picker mode and the currently selected element from the preview bridge.
+  const [selectMode, setSelectMode] = useState<{ key: string; active: boolean }>({ key: "", active: false });
+  const [selected, setSelected] = useState<SelectedElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   /* Inspirasi versions keep one iframe across visual edits so the canvas does not reload/flash. */
@@ -271,9 +309,28 @@ export default function PreviewPane() {
   const canEditText = !!current;
   const editingSelected = editMode.active && editMode.key === editKey;
   const editingActive = editingSelected && canEditText && !generating;
+  const selectKey = editKey;
+  const selectingSelected = selectMode.active && selectMode.key === selectKey;
+  const selectingActive = selectingSelected && canEditText && !generating;
 
   const toggleEditMode = () => {
-    setEditMode((prev) => ({ key: editKey, active: prev.key === editKey ? !prev.active : true }));
+    const nextActive = !editingActive;
+    setEditMode({ key: editKey, active: nextActive });
+    if (nextActive) {
+      setSelectMode({ key: selectKey, active: false });
+      setSelected(null);
+    }
+  };
+
+  const toggleSelectMode = () => {
+    const nextActive = !selectingActive;
+    if (nextActive) {
+      setEditMode({ key: editKey, active: false });
+      setSelectMode({ key: selectKey, active: true });
+    } else {
+      setSelectMode({ key: selectKey, active: false });
+      setSelected(null);
+    }
   };
 
   // Tell the preview bridge whether single-click editing is enabled (double-click always works).
@@ -281,13 +338,35 @@ export default function PreviewPane() {
     sendEditMode(iframeRef.current, editingActive);
   }, [editingActive]);
 
+  // Tell the preview bridge whether element picking is enabled.
+  useEffect(() => {
+    sendSelectMode(iframeRef.current, selectingActive);
+  }, [selectingActive]);
+
+  // Re-highlight the selected element after the iframe (re)mounts a new document.
+  useEffect(() => {
+    if (!selectingActive || !selected) return;
+    sendSelectedElement(iframeRef.current, selected.selector);
+  }, [selectingActive, selected, loadedId, previewKey]);
+
   // Receive inline text edits from the sandboxed preview iframe.
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const iframe = iframeRef.current;
       if (!iframe || event.source !== iframe.contentWindow) return;
-      const data = event.data as { source?: unknown; type?: unknown; original?: unknown; text?: unknown } | null;
-      if (!data || data.source !== "devinspo-inspire" || data.type !== "text-edit") return;
+      const data = event.data as Record<string, unknown> | null;
+      if (!data || data.source !== "devinspo-inspire") return;
+      if (data.type === "element-select") {
+        const parsed = parseSelectedElement(data);
+        if (parsed) setSelected(parsed);
+        return;
+      }
+      if (data.type === "element-missing") {
+        const missing = typeof data.selector === "string" ? data.selector : "";
+        if (missing) setSelected((prev) => (prev && prev.selector === missing ? null : prev));
+        return;
+      }
+      if (data.type !== "text-edit") return;
       if (typeof data.original !== "string" || typeof data.text !== "string") return;
       const state = useWorkspace.getState();
       if (state.generating || !state.versions[state.currentIndex]) return;
@@ -306,7 +385,10 @@ export default function PreviewPane() {
 
   const previewHtml = useMemo(() => {
     if (!current) return "";
-    return injectTextEditor(injectPreviewGuards(current.html));
+    const annotated = current.inspire
+      ? renderInspireHtml(current.inspire, { annotate: true })
+      : annotatePreviewSections(current.html);
+    return injectTextEditor(injectPreviewGuards(annotated));
   }, [current]);
 
   if (!current) {
@@ -370,9 +452,24 @@ export default function PreviewPane() {
               <MousePointerClick className="h-3.5 w-3.5" />
               {editingActive ? "Selesai Edit" : "Edit teks"}
             </button>
-            {!editingActive && (
+            <button
+              type="button"
+              aria-pressed={selectingActive}
+              onClick={toggleSelectMode}
+              title="Klik elemen di pratinjau untuk ganti warna, ukuran huruf, ketebalan, perataan, gambar, atau mengatur urutan bagian."
+              className={cx(
+                "inline-flex h-[34px] items-center gap-1.5 rounded-xl border px-2.5 text-[11.5px] font-semibold transition",
+                selectingActive
+                  ? "border-sky-400/60 bg-sky-500/20 text-sky-50 ring-1 ring-sky-400/25"
+                  : "border-white/[0.08] bg-white/[0.03] text-zinc-300 hover:border-sky-400/40 hover:bg-sky-500/10 hover:text-sky-100",
+              )}
+            >
+              <MousePointer2 className="h-3.5 w-3.5" />
+              {selectingActive ? "Selesai Pilih" : "Pilih elemen"}
+            </button>
+            {!editingActive && !selectingActive && (
               <span className="hidden items-center text-[10.5px] text-zinc-500 xl:inline-flex">
-                Klik dua kali teks di pratinjau untuk edit langsung
+                Klik dua kali teks untuk edit langsung, atau pilih elemen untuk styling
               </span>
             )}
           </>
@@ -384,6 +481,17 @@ export default function PreviewPane() {
           <p className="inline-flex items-center gap-1.5 rounded-full border border-violet-400/25 bg-violet-500/[0.1] px-3 py-1 text-[11px] text-violet-100">
             <Layers className="h-3 w-3" />
             Mode edit teks aktif — klik teks di pratinjau, ketik/hapus langsung, Enter simpan, Esc batal.
+          </p>
+        </div>
+      )}
+
+      {selectingActive && (
+        <div className="flex shrink-0 animate-fade-in items-center justify-center px-4 pb-1">
+          <p className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/25 bg-sky-500/[0.1] px-3 py-1 text-[11px] text-sky-100">
+            <MousePointer2 className="h-3 w-3" />
+            {selected
+              ? "Elemen dipilih — atur gaya, gambar, atau urutan bagian lewat toolbar di kanvas."
+              : "Mode pilih elemen aktif — klik elemen mana pun di pratinjau untuk membuka toolbar."}
           </p>
         </div>
       )}
@@ -440,6 +548,8 @@ export default function PreviewPane() {
                 onLoad={() => {
                   setLoadedId(previewKey);
                   sendEditMode(iframeRef.current, editingActive);
+                  sendSelectMode(iframeRef.current, selectingActive);
+                  if (selectingActive && selected) sendSelectedElement(iframeRef.current, selected.selector);
                 }}
                 className={cx(
                   "absolute inset-0 h-full w-full border-0 bg-white",
@@ -458,6 +568,20 @@ export default function PreviewPane() {
               )}
             </div>
           </div>
+
+          {selected && selectingActive && (
+            <ElementToolbar
+              key={`${selected.selector}|${selected.tag}`}
+              selected={selected}
+              onClose={() => {
+                setSelected(null);
+                sendSelectedElement(iframeRef.current, "");
+              }}
+              onAfterSectionAction={() => {
+                setSelected(null);
+              }}
+            />
+          )}
 
           {refining && (
             <div className="absolute inset-0 z-20 flex animate-fade-in items-center justify-center bg-[#08080d]/55 p-4 backdrop-blur-[3px]">

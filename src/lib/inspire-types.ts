@@ -103,6 +103,44 @@ export interface InspireTweaks {
   motion?: "none";
 }
 
+/** Language used for copy inside sections added from the panel or commands. */
+export type InspireContentLang = "id" | "en";
+
+/** A direct style edit applied to one element selected in the preview. */
+export interface InspireElementStyle {
+  /** Structural selector computed in the preview iframe. */
+  selector: string;
+  tag: string;
+  /** Short label for the panel list and version summary. */
+  label: string;
+  color?: string;
+  background?: string;
+  fontSize?: string;
+  fontWeight?: string;
+  textAlign?: "left" | "center" | "right";
+}
+
+/** Replacement image source for one <img> selected in the preview. */
+export interface InspireImageEdit {
+  selector: string;
+  tag: "img";
+  /** HTTP(S), relative, or base64 data URL. */
+  src: string;
+  alt?: string;
+}
+
+/** A duplicated section cloned from a detected source block. */
+export interface InspireBlockClone {
+  id: string;
+  sourceKey: string;
+}
+
+/** Identifies a section targeted by move/duplicate/delete actions. */
+export type InspireSectionTarget =
+  | { kind: "block"; key: string }
+  | { kind: "clone"; id: string }
+  | { kind: "added"; id: string };
+
 /** Editable state attached to a version created through Mode Inspirasi. */
 export interface InspireState {
   /** Stable id of the imported base source (survives visual-only edits). */
@@ -118,12 +156,22 @@ export interface InspireState {
   /** Keys of detected sections that should be hidden (e.g. "4:pricing"). */
   hiddenSections: string[];
   addedSections: InspireAddedSection[];
+  /** Language for copy in added sections (defaults to Indonesian). */
+  contentLang?: InspireContentLang;
   /** Inline text edits made by clicking text in the preview or typing commands. */
   textEdits: InspireTextEdit[];
   /** Semantic text overrides (heading, hero lead, main CTA). */
   elementEdits?: InspireElementEdit[];
   /** Fine-grained visual adjustments from commands (scale, dark theme, density, ...). */
   tweaks?: InspireTweaks;
+  /** Order of detected source blocks (plus `clone:<id>` entries). */
+  blockOrder?: string[];
+  /** Sections duplicated from a detected source block. */
+  sectionClones?: InspireBlockClone[];
+  /** Per-element style overrides from the preview element toolbar. */
+  elementStyles?: InspireElementStyle[];
+  /** Image replacements from the preview element toolbar. */
+  imageEdits?: InspireImageEdit[];
 }
 
 export interface InspireTonePreset {

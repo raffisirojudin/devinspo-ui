@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   FileCode2,
+  Languages,
   Layers,
   LoaderCircle,
   MousePointerClick,
@@ -294,6 +295,7 @@ export default function InspirePanel() {
   const removeInspireSection = useWorkspace((s) => s.removeInspireSection);
   const updateInspire = useWorkspace((s) => s.updateInspire);
   const clearInspireTextEdits = useWorkspace((s) => s.clearInspireTextEdits);
+  const setInspireContentLang = useWorkspace((s) => s.setInspireContentLang);
   const setMobileView = useWorkspace((s) => s.setMobileView);
   const showToast = useWorkspace((s) => s.showToast);
 
@@ -314,6 +316,7 @@ export default function InspirePanel() {
       }))
     : [];
   const elementEdits = inspire?.elementEdits ?? [];
+  const contentLang = inspire?.contentLang ?? "id";
 
   const overLimit = inspireDraft.length > INSPIRE_MAX_CHARS;
   const canImport = inspireDraft.trim().length > 0 && !generating && !overLimit;
@@ -400,20 +403,45 @@ export default function InspirePanel() {
           </button>
         </div>
       </div>
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Coba cepat</span>
-        {INSPIRE_SAMPLES.map((sample) => (
-          <button
-            key={sample.id}
-            type="button"
-            disabled={generating}
-            title={`Muat contoh ${sample.fileName}`}
-            onClick={() => importInspire(sample.html, sample.fileName)}
-            className="rounded-full border border-white/[0.07] bg-white/[0.025] px-2.5 py-1 text-[11px] text-zinc-300 transition hover:border-violet-400/40 hover:bg-violet-500/10 hover:text-violet-100 disabled:opacity-40"
-          >
-            {sample.label}
-          </button>
-        ))}
+      <div className="mt-3">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+            Galeri template siap pakai
+          </span>
+          <span className="font-mono text-[10px] text-zinc-600">{INSPIRE_SAMPLES.length} template</span>
+        </div>
+        <div className="grid gap-2">
+          {INSPIRE_SAMPLES.map((sample) => (
+            <button
+              key={sample.id}
+              type="button"
+              disabled={generating}
+              title={`Muat contoh ${sample.fileName} ke Mode Inspirasi`}
+              onClick={() => importInspire(sample.html, sample.fileName)}
+              className="group flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.025] p-2.5 text-left transition hover:border-violet-400/40 hover:bg-violet-500/[0.08] disabled:opacity-40"
+            >
+              <span
+                className="mt-0.5 h-9 w-9 shrink-0 rounded-lg ring-1 ring-inset ring-white/15"
+                style={{ background: `linear-gradient(135deg, ${sample.accent[0]} 50%, ${sample.accent[1]} 50%)` }}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5">
+                  <span className="truncate text-[11.5px] font-semibold text-zinc-100 group-hover:text-white">
+                    {sample.label}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[9.5px] font-medium text-zinc-400">
+                    {sample.category}
+                  </span>
+                </span>
+                <span className="mt-0.5 block text-[10.5px] leading-snug text-zinc-500">{sample.description}</span>
+                <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-violet-300 opacity-90">
+                  Jadikan Mode Inspirasi
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
       <p className="mt-2 text-[10.5px] leading-relaxed text-zinc-600">
         Kode hanya diproses di browser ini dan ditampilkan dalam pratinjau sandbox. Maks.{" "}
@@ -814,7 +842,50 @@ export default function InspirePanel() {
 
             {/* Add sections */}
             <section>
-              <BlockTitle icon={<Plus className="h-3.5 w-3.5" />} title="Tambah Bagian" />
+              <BlockTitle
+                icon={<Plus className="h-3.5 w-3.5" />}
+                title="Tambah Bagian"
+                right={
+                  <div
+                    className="inline-flex items-center rounded-lg border border-white/[0.08] bg-white/[0.03] p-0.5"
+                    role="group"
+                    aria-label="Bahasa konten bagian tambahan"
+                  >
+                    <Languages className="mx-1 h-3 w-3 text-zinc-500" aria-hidden="true" />
+                    {(["id", "en"] as const).map((code) => {
+                      const active = contentLang === code;
+                      return (
+                        <button
+                          key={code}
+                          type="button"
+                          aria-pressed={active}
+                          title={
+                            code === "id"
+                              ? "Salin bagian tambahan dalam Bahasa Indonesia"
+                              : "Salin bagian tambahan dalam Bahasa Inggris"
+                          }
+                          onClick={() => setInspireContentLang(code)}
+                          className={cx(
+                            "inline-flex h-6 items-center rounded-md px-2 text-[10.5px] font-semibold transition",
+                            active
+                              ? "bg-violet-500/25 text-violet-50"
+                              : "text-zinc-500 hover:text-zinc-200",
+                          )}
+                        >
+                          {code === "id" ? "ID" : "EN"}
+                        </button>
+                      );
+                    })}
+                  </div>
+                }
+              />
+              <p className="mb-2.5 text-[10.5px] leading-relaxed text-zinc-500">
+                Copy bagian yang ditambahkan memakai{" "}
+                <span className="font-semibold text-zinc-300">
+                  {contentLang === "en" ? "Bahasa Inggris" : "Bahasa Indonesia"}
+                </span>
+                . Ganti bahasa kapan pun — semua section tambahan ikut diperbarui.
+              </p>
               <div className="flex flex-wrap gap-1.5">
                 {INSPIRE_ADD_SECTIONS.map((item) => (
                   <button

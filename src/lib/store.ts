@@ -7,15 +7,25 @@ import { normalizeHex } from "./colors";
 import {
   addInspireTextEdit,
   analyzeInspireSource,
+  applyImageEdits,
   applyInspireInstruction,
   buildInspireSpec,
   detectInspireBlocks,
+  editHtmlElementStyle,
   effectiveInspireColors,
   inspireHtmlToJsx,
+  mergeElementStyleEdit,
+  mergeImageEdit,
   normalizeInspireSource,
+  operateHtmlBlock,
   renderInspireHtml,
   replaceTextNode,
+  resolveBlockTokens,
+  sanitizeElementStyleEdit,
+  sanitizeImageEdit,
   stripInspireOverrides,
+  stripPreviewMarkers,
+  type HtmlBlockAction,
 } from "./inspire";
 import {
   INSPIRE_ADD_SECTIONS,
@@ -24,11 +34,18 @@ import {
   INSPIRE_SECTION_LABELS,
   INSPIRE_TONES,
   type InspireAddKind,
+  type InspireBlockClone,
+  type InspireContentLang,
+  type InspireElementStyle,
   type InspireFontId,
   type InspireGeometryId,
+  type InspireImageEdit,
+  type InspireSectionTarget,
   type InspireState,
   type InspireToneId,
 } from "./inspire-types";
+import { backupFileName, createWorkspaceBackup, parseWorkspaceBackup } from "./backup";
+import { downloadText } from "./download";
 import { summaryForSpec, titleForSpec } from "./labels";
 import { parsePrompt } from "./parser";
 import { extractCode, isCompleteCode } from "./prompt";
@@ -73,9 +90,14 @@ export type InspirePatch = Partial<
     | "font"
     | "hiddenSections"
     | "addedSections"
+    | "contentLang"
     | "textEdits"
     | "elementEdits"
     | "tweaks"
+    | "blockOrder"
+    | "sectionClones"
+    | "elementStyles"
+    | "imageEdits"
   >
 >;
 
@@ -161,6 +183,14 @@ interface WorkspaceState {
   removeInspireSection: (id: string) => void;
   updatePreviewText: (from: string, to: string) => void;
   clearInspireTextEdits: () => void;
+  setInspireContentLang: (lang: InspireContentLang, silent?: boolean) => void;
+  setPreviewElementStyle: (edit: InspireElementStyle) => void;
+  resetPreviewElementStyle: (edit: Pick<InspireElementStyle, "selector" | "tag" | "label">) => void;
+  setPreviewImage: (edit: InspireImageEdit) => void;
+  operateSection: (target: InspireSectionTarget, action: HtmlBlockAction) => void;
+  applyAuditFix: (html: string, fixes: string[]) => void;
+  exportWorkspace: () => void;
+  importWorkspace: (raw: string) => boolean;
   undo: () => void;
   redo: () => void;
   restoreVersion: (index: number) => void;
@@ -407,15 +437,39 @@ export const useWorkspace = create<WorkspaceState>()(
         if (extra?.toastText) toast(extra.toastText, "success");
       };
 
-      const applyInspirePatch = (patch: InspirePatch, summary: string): void => {
+      const applyInspirePatch = (patch: InspirePatch, summary: string, force = false): void => {
         const s = get();
         if (s.generating) return;
         const current = s.versions[s.currentIndex];
         if (!current?.inspire) return;
         const nextState: InspireState = { ...current.inspire, ...patch };
         const html = renderInspireHtml(nextState);
-        if (html === current.html) return;
+        if (!force && html === current.html) return;
         pushInspireVersion(makeInspireVersion(current, nextState, { summary, html }));
+      };
+
+      /** Push a direct HTML edit as a new version (non-Inspire lineages). */
+      const pushEditedHtmlVersion = (current: DesignVersion, html: string, summary: string): void => {
+        const version: DesignVersion = {
+          ...current,
+          id: makeId(),
+          html,
+          jsx: undefined,
+          summary,
+          createdAt: Date.now(),
+          inspire: undefined,
+          lineageId: current.lineageId ?? current.id,
+        };
+        const latest = get();
+        const base = latest.versions.slice(0, latest.currentIndex + 1);
+        const versions = [...base, version].slice(-MAX_VERSIONS);
+        set({
+          versions,
+          currentIndex: versions.length - 1,
+          streamText: "",
+          convertingJsxFor: null,
+          jsxErrorFor: null,
+        });
       };
 
       return {
@@ -728,6 +782,7 @@ export const useWorkspace = create<WorkspaceState>()(
             summary: `Edit teks: ${changeLabel}`,
             createdAt: Date.now(),
             inspire: undefined,
+            lineageId: current.lineageId ?? current.id,
           };
           const latest = get();
           const base = latest.versions.slice(0, latest.currentIndex + 1);
@@ -744,6 +799,304 @@ export const useWorkspace = create<WorkspaceState>()(
 
         clearInspireTextEdits: () => {
           applyInspirePatch({ textEdits: [], elementEdits: undefined }, "Reset edit teks");
+        },
+
+        setInspireContentLang: (lang, silent = false) => {
+          const s = get();
+          if (s.generating) return;
+          const current = s.versions[s.currentIndex];
+          if (!current?.inspire) return;
+          const next = lang === "en" ? "en" : "id";
+          if ((current.inspire.contentLang ?? "id") === next) return;
+          const label = next === "en" ? "Inggris" : "Indonesia";
+          const nextState: InspireState = { ...current.inspire, contentLang: next };
+          const html = renderInspireHtml(nextState);
+          if (html === current.html) {
+            set((state) => ({
+              versions: state.versions.map((v) => (v.id === current.id ? { ...v, inspire: nextState } : v)),
+            }));
+          } else {
+            pushInspireVersion(makeInspireVersion(current, nextState, { summary: `Bahasa konten: ${label}`, html }));
+          }
+          if (!silent) toast(`Bahasa bagian tambahan: ${label}.`, "success");
+        },
+
+        setPreviewElementStyle: (edit) => {
+          const s = get();
+          if (s.generating) return;
+          const current = s.versions[s.currentIndex];
+          if (!current) return;
+          const clean = sanitizeElementStyleEdit(edit);
+          if (!clean) return;
+          const label = clean.label || clean.tag || "elemen";
+          if (current.inspire) {
+            const existing = current.inspire.elementStyles?.find((item) => item.selector === clean.selector);
+            const merged: InspireElementStyle = {
+              selector: clean.selector,
+              tag: clean.tag || existing?.tag || "",
+              label: clean.label || existing?.label || "",
+              color: clean.color ?? existing?.color,
+              background: clean.background ?? existing?.background,
+              fontSize: clean.fontSize ?? existing?.fontSize,
+              fontWeight: clean.fontWeight ?? existing?.fontWeight,
+              textAlign: clean.textAlign ?? existing?.textAlign,
+            };
+            const nextList = mergeElementStyleEdit(current.inspire.elementStyles, merged);
+            applyInspirePatch(
+              { elementStyles: nextList.length > 0 ? nextList : undefined },
+              `Gaya elemen ${label}`,
+            );
+            return;
+          }
+          const res = editHtmlElementStyle(current.html, clean, "merge");
+          if (!res.changed) return;
+          pushEditedHtmlVersion(current, res.html, `Gaya elemen ${label}`);
+        },
+
+        resetPreviewElementStyle: (edit) => {
+          const s = get();
+          if (s.generating) return;
+          const current = s.versions[s.currentIndex];
+          if (!current) return;
+          const label = edit.label || edit.tag || "elemen";
+          if (current.inspire) {
+            const existing = current.inspire.elementStyles ?? [];
+            const nextList = existing.filter((item) => item.selector !== edit.selector);
+            if (nextList.length === existing.length) return;
+            applyInspirePatch(
+              { elementStyles: nextList.length > 0 ? nextList : undefined },
+              `Reset gaya elemen ${label}`,
+            );
+            return;
+          }
+          const res = editHtmlElementStyle(current.html, edit, "reset");
+          if (!res.changed) return;
+          pushEditedHtmlVersion(current, res.html, `Reset gaya elemen ${label}`);
+        },
+
+        setPreviewImage: (edit) => {
+          const s = get();
+          if (s.generating) return;
+          const current = s.versions[s.currentIndex];
+          if (!current) return;
+          const clean = sanitizeImageEdit(edit);
+          if (!clean) {
+            toast("Sumber gambar tidak valid. Gunakan http(s), path relatif, atau unggahan gambar.", "error");
+            return;
+          }
+          const summary = clean.alt !== undefined ? "Ganti gambar & teks alt" : "Ganti gambar";
+          if (current.inspire) {
+            const nextList = mergeImageEdit(current.inspire.imageEdits, clean);
+            applyInspirePatch({ imageEdits: nextList.length > 0 ? nextList : undefined }, summary);
+            return;
+          }
+          const next = applyImageEdits(current.html, [clean]);
+          if (next === current.html) return;
+          pushEditedHtmlVersion(current, next, summary);
+        },
+
+        operateSection: (target, action) => {
+          const s = get();
+          if (s.generating) return;
+          const current = s.versions[s.currentIndex];
+          if (!current) return;
+          const actionLabel =
+            action === "move-up"
+              ? "Pindah ke atas"
+              : action === "move-down"
+                ? "Pindah ke bawah"
+                : action === "duplicate"
+                  ? "Duplikat bagian"
+                  : "Hapus bagian";
+
+          if (!current.inspire) {
+            if (target.kind !== "block") return;
+            const res = operateHtmlBlock(current.html, target.key, action);
+            if (!res.changed) {
+              if (action === "move-up") toast("Bagian sudah berada di urutan paling atas.", "info");
+              else if (action === "move-down") toast("Bagian sudah berada di urutan paling bawah.", "info");
+              return;
+            }
+            pushEditedHtmlVersion(current, res.html, actionLabel);
+            toast(`${actionLabel} diterapkan.`, "success");
+            return;
+          }
+
+          const inspire = current.inspire;
+          const blocks = detectInspireBlocks(inspire.baseHtml);
+          const blockMap = new Map(blocks.map((block) => [block.key, block]));
+          const clones = inspire.sectionClones ?? [];
+          const hidden = new Set(inspire.hiddenSections);
+          const added = inspire.addedSections;
+
+          if (target.kind === "added") {
+            const index = added.findIndex((item) => item.id === target.id);
+            if (index === -1) return;
+            const meta = INSPIRE_ADD_SECTIONS.find((item) => item.id === added[index].kind);
+            const label = meta?.label ?? "Tambahan";
+            if (action === "delete") {
+              applyInspirePatch(
+                { addedSections: added.filter((item) => item.id !== target.id) },
+                `Hapus bagian ${label}`,
+              );
+              return;
+            }
+            if (action === "duplicate") {
+              const copy = { id: makeId("sec"), kind: added[index].kind };
+              const next = [...added.slice(0, index + 1), copy, ...added.slice(index + 1)];
+              applyInspirePatch({ addedSections: next }, `Duplikat bagian ${label}`);
+              return;
+            }
+            const swapWith = action === "move-up" ? index - 1 : index + 1;
+            if (swapWith < 0 || swapWith >= added.length) {
+              toast(
+                action === "move-up" ? "Bagian sudah di urutan paling atas." : "Bagian sudah di urutan paling bawah.",
+                "info",
+              );
+              return;
+            }
+            const next = added.slice();
+            [next[index], next[swapWith]] = [next[swapWith], next[index]];
+            applyInspirePatch({ addedSections: next }, `${actionLabel}: ${label}`);
+            return;
+          }
+
+          const token = target.kind === "clone" ? `clone:${target.id}` : target.key;
+          if (target.kind === "block" && !blockMap.has(target.key)) return;
+          if (target.kind === "clone" && !clones.some((clone) => clone.id === target.id)) return;
+
+          const tokens = resolveBlockTokens(blocks, clones, inspire.blockOrder);
+          const sourceKeyOf = (item: string): string => {
+            if (!item.startsWith("clone:")) return item;
+            return clones.find((clone) => clone.id === item.slice(6))?.sourceKey ?? "";
+          };
+          const isHidden = (item: string): boolean => hidden.has(sourceKeyOf(item));
+          const sourceKey = sourceKeyOf(token);
+          const blockMeta = blockMap.get(sourceKey);
+          const label = blockMeta ? INSPIRE_SECTION_LABELS[blockMeta.kind] : "Bagian";
+
+          if (action === "delete") {
+            if (target.kind === "block") {
+              if (hidden.has(target.key)) return;
+              applyInspirePatch({ hiddenSections: [...hidden, target.key] }, `Hapus bagian ${label}`);
+              return;
+            }
+            const nextClones = clones.filter((clone) => clone.id !== target.id);
+            const nextTokens = tokens.filter((item) => item !== token);
+            applyInspirePatch(
+              {
+                sectionClones: nextClones.length > 0 ? nextClones : undefined,
+                blockOrder: nextTokens,
+              },
+              `Hapus bagian duplikat ${label}`,
+            );
+            return;
+          }
+
+          if (action === "duplicate") {
+            const cloneId = makeId("clone");
+            const nextClone: InspireBlockClone = { id: cloneId, sourceKey };
+            const tokenIndex = tokens.indexOf(token);
+            const nextTokens = tokens.slice();
+            nextTokens.splice(tokenIndex + 1, 0, `clone:${cloneId}`);
+            applyInspirePatch(
+              {
+                sectionClones: [...clones, nextClone],
+                blockOrder: nextTokens,
+              },
+              `Duplikat bagian ${label}`,
+            );
+            return;
+          }
+
+          const visible = tokens.filter((item) => !isHidden(item));
+          const visibleIndex = visible.indexOf(token);
+          if (visibleIndex === -1) return;
+          const neighborIndex = action === "move-up" ? visibleIndex - 1 : visibleIndex + 1;
+          if (neighborIndex < 0 || neighborIndex >= visible.length) {
+            toast(
+              action === "move-up" ? "Bagian sudah di urutan paling atas." : "Bagian sudah di urutan paling bawah.",
+              "info",
+            );
+            return;
+          }
+          const neighbor = visible[neighborIndex];
+          const fromIndex = tokens.indexOf(token);
+          const toIndex = tokens.indexOf(neighbor);
+          const nextTokens = tokens.slice();
+          [nextTokens[fromIndex], nextTokens[toIndex]] = [nextTokens[toIndex], nextTokens[fromIndex]];
+          applyInspirePatch({ blockOrder: nextTokens }, `${actionLabel}: ${label}`);
+        },
+
+        applyAuditFix: (html, fixes) => {
+          const s = get();
+          if (s.generating) return;
+          const current = s.versions[s.currentIndex];
+          if (!current || !html || html === current.html) return;
+          const short = fixes.slice(0, 2).join(", ");
+          const summary = `Perbaikan audit otomatis: ${short}${fixes.length > 2 ? ` +${fixes.length - 2} lainnya` : ""}`;
+          // The fixed version is plain HTML: drop Inspire-only markers so preview
+          // selection maps sections to the HTML itself instead of stale ids.
+          pushEditedHtmlVersion(current, stripPreviewMarkers(html), summary);
+          toast(`Perbaikan otomatis diterapkan (${fixes.length} perubahan). Versi hasil ada di riwayat.`, "success");
+        },
+
+        /* ---------------- backup / restore ---------------- */
+
+        exportWorkspace: () => {
+          const s = get();
+          const backup = createWorkspaceBackup({
+            inputs: s.inputs,
+            locks: s.locks,
+            versions: s.versions,
+            currentIndex: s.currentIndex,
+            chat: s.chat,
+            gallery: s.gallery,
+            device: s.device,
+            format: s.format,
+            panelMode: s.panelMode,
+          });
+          const fileName = backupFileName();
+          downloadText(fileName, JSON.stringify(backup, null, 2), "application/json");
+          toast(`Backup workspace diunduh: ${fileName}.`, "success");
+        },
+
+        importWorkspace: (raw) => {
+          const s = get();
+          if (s.generating) {
+            toast("Tunggu proses selesai sebelum memulihkan backup.", "info");
+            return false;
+          }
+          const parsed = parseWorkspaceBackup(raw);
+          if (!parsed.ok) {
+            toast(parsed.error, "error");
+            return false;
+          }
+          const ws = parsed.backup.workspace;
+          set({
+            inputs: ws.inputs,
+            locks: ws.locks,
+            versions: ws.versions,
+            currentIndex: ws.currentIndex,
+            chat: ws.chat,
+            gallery: ws.gallery,
+            device: ws.device,
+            format: ws.format,
+            panelMode: ws.panelMode,
+            inspireDraft: "",
+            drawer: null,
+            rightTab: "preview",
+            mobileView: ws.versions.length > 0 ? "result" : "prompt",
+            streamText: "",
+            convertingJsxFor: null,
+            jsxErrorFor: null,
+            toast: null,
+          });
+          toast(
+            `Backup dipulihkan: ${parsed.counts.versions} versi, ${parsed.counts.gallery} item galeri, ${parsed.counts.chat} pesan.`,
+            "success",
+          );
+          return true;
         },
 
         /* ---------------- generate ---------------- */
@@ -941,6 +1294,10 @@ export const useWorkspace = create<WorkspaceState>()(
                     textEdits: [],
                     elementEdits: undefined,
                     tweaks: undefined,
+                    blockOrder: undefined,
+                    sectionClones: undefined,
+                    elementStyles: undefined,
+                    imageEdits: undefined,
                   };
                   const html = renderInspireHtml(nextState);
                   const short = text.length > 64 ? `${text.slice(0, 61)}…` : text;

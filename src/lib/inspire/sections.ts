@@ -1,9 +1,10 @@
 /**
  * Self-contained HTML snippets for sections added through Mode Inspirasi.
  * Each snippet ships its own scoped CSS so it renders correctly even when the
- * imported template does not use Tailwind CSS.
+ * imported template does not use Tailwind CSS. Copy is available in Indonesian
+ * and English (toggled via `contentLang`).
  */
-import type { InspireAddKind } from "../inspire-types";
+import type { InspireAddKind, InspireContentLang } from "../inspire-types";
 
 interface SectionColors {
   primary: string;
@@ -20,6 +21,7 @@ export function buildAddedSection(
   id: string,
   colors: SectionColors,
   isDark: boolean,
+  lang: InspireContentLang = "id",
 ): string {
   const scope = scopeId(id);
   const p = colors.primary;
@@ -29,6 +31,8 @@ export function buildAddedSection(
   const fg = isDark ? "#f8fafc" : "#0f172a";
   const mut = isDark ? "#94a3b8" : "#64748b";
   const line = isDark ? "rgba(255,255,255,.12)" : "rgba(15,23,42,.1)";
+  const t = (idText: string, enText: string): string => (lang === "en" ? enText : idText);
+  const safeId = id.replace(/[^a-zA-Z0-9_-]/g, "");
 
   const css = [
     `.${scope}{--p:${p};--a:${a};--bg:${bg};--card:${card};--fg:${fg};--mut:${mut};--line:${line};background:var(--bg);color:var(--fg);padding:88px 20px;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.55;box-sizing:border-box}`,
@@ -86,24 +90,45 @@ export function buildAddedSection(
   switch (kind) {
     case "features": {
       const cards = [
-        ["⚡", "Cepat & ringan", "Halaman dimuat dalam sekejap dengan struktur bersih dan pengalaman yang mulus."],
-        ["🛡️", "Aman sejak awal", "Data dan proses bisnismu terlindungi dengan praktik terbaik standar industri."],
-        ["✨", "Fleksibel tanpa batas", "Sesuaikan tampilan dan alur kerja sesuai kebutuhan tim yang terus berkembang."],
+        [
+          "⚡",
+          t("Cepat & ringan", "Fast & lightweight"),
+          t(
+            "Halaman dimuat dalam sekejap dengan struktur bersih dan pengalaman yang mulus.",
+            "Pages load in an instant with clean structure and a smooth experience.",
+          ),
+        ],
+        [
+          "🛡️",
+          t("Aman sejak awal", "Secure by default"),
+          t(
+            "Data dan proses bisnismu terlindungi dengan praktik terbaik standar industri.",
+            "Your data and workflows are protected with industry-standard best practices.",
+          ),
+        ],
+        [
+          "✨",
+          t("Fleksibel tanpa batas", "Limitless flexibility"),
+          t(
+            "Sesuaikan tampilan dan alur kerja sesuai kebutuhan tim yang terus berkembang.",
+            "Tailor the look and workflow to your team's evolving needs.",
+          ),
+        ],
       ]
         .map(
           ([icon, title, text]) =>
             `<div class="ia-card"><div class="ia-icon">${icon}</div><h3>${title}</h3><p>${text}</p></div>`,
         )
         .join("");
-      body = `<div class="ia-wrap"><div class="ia-center"><span class="ia-eyebrow">Fitur Unggulan</span><h2 class="ia-h2">Semua yang kamu butuhkan untuk bergerak lebih cepat</h2><p class="ia-lead">Dirancang rapi agar tim bisa fokus pada hal yang paling penting: hasil terbaik untuk pelanggan.</p></div><div class="ia-grid ia-3">${cards}</div></div>`;
+      body = `<div class="ia-wrap"><div class="ia-center"><span class="ia-eyebrow">${t("Fitur Unggulan", "Key Features")}</span><h2 class="ia-h2">${t("Semua yang kamu butuhkan untuk bergerak lebih cepat", "Everything you need to move faster")}</h2><p class="ia-lead">${t("Dirancang rapi agar tim bisa fokus pada hal yang paling penting: hasil terbaik untuk pelanggan.", "Thoughtfully designed so your team can focus on what matters most: great results for customers.")}</p></div><div class="ia-grid ia-3">${cards}</div></div>`;
       break;
     }
     case "stats": {
       const stats = [
-        ["12 rb+", "Pengguna aktif setiap bulan"],
-        ["98%", "Tingkat kepuasan pelanggan"],
-        ["40+", "Integrasi siap pakai"],
-        ["24/7", "Dukungan nyata dari tim kami"],
+        ["12 rb+", t("Pengguna aktif setiap bulan", "Active users every month")],
+        ["98%", t("Tingkat kepuasan pelanggan", "Customer satisfaction rate")],
+        ["40+", t("Integrasi siap pakai", "Ready-made integrations")],
+        ["24/7", t("Dukungan nyata dari tim kami", "Real support from our team")],
       ]
         .map(([num, label]) => `<div><div class="ia-num">${num}</div><div class="ia-label">${label}</div></div>`)
         .join("");
@@ -115,103 +140,199 @@ export function buildAddedSection(
         {
           name: "Starter",
           price: "Rp149 rb",
-          unit: "/bulan",
-          desc: "Cocok untuk proyek pribadi dan tim kecil.",
-          perks: ["5 proyek aktif", "Analitik dasar", "Dukungan via email"],
+          unit: t("/bulan", "/month"),
+          desc: t("Cocok untuk proyek pribadi dan tim kecil.", "Great for personal projects and small teams."),
+          perks: [
+            t("5 proyek aktif", "5 active projects"),
+            t("Analitik dasar", "Basic analytics"),
+            t("Dukungan via email", "Email support"),
+          ],
         },
         {
           name: "Profesional",
           price: "Rp399 rb",
-          unit: "/bulan",
-          desc: "Paling populer untuk tim yang sedang bertumbuh.",
-          perks: ["20 proyek aktif", "Analitik lanjutan", "Kolaborasi tanpa batas", "Dukungan prioritas"],
+          unit: t("/bulan", "/month"),
+          desc: t("Paling populer untuk tim yang sedang bertumbuh.", "Most popular for growing teams."),
+          perks: [
+            t("20 proyek aktif", "20 active projects"),
+            t("Analitik lanjutan", "Advanced analytics"),
+            t("Kolaborasi tanpa batas", "Unlimited collaboration"),
+            t("Dukungan prioritas", "Priority support"),
+          ],
           featured: true,
         },
         {
           name: "Enterprise",
           price: "Custom",
           unit: "",
-          desc: "Solusi khusus untuk organisasi besar.",
-          perks: ["Proyek tanpa batas", "Keamanan lanjutan (SSO)", "Manajer akun khusus"],
+          desc: t("Solusi khusus untuk organisasi besar.", "Tailored solution for large organizations."),
+          perks: [
+            t("Proyek tanpa batas", "Unlimited projects"),
+            t("Keamanan lanjutan (SSO)", "Advanced security (SSO)"),
+            t("Manajer akun khusus", "Dedicated account manager"),
+          ],
         },
       ];
       const cards = plans
         .map(
           (plan) =>
             `<div class="ia-card${plan.featured ? " ia-featured" : ""}">${
-              plan.featured ? '<span class="ia-badge">Paling Populer</span>' : ""
+              plan.featured ? `<span class="ia-badge">${t("Paling Populer", "Most Popular")}</span>` : ""
             }<h3>${plan.name}</h3><p>${plan.desc}</p><div class="ia-price">${plan.price}<small>${plan.unit}</small></div><ul class="ia-list">${plan.perks
               .map((perk) => `<li>${perk}</li>`)
-              .join("")}</ul><a class="ia-btn${plan.featured ? "" : " alt"}" href="#kontak" style="width:100%">Pilih ${plan.name}</a></div>`,
+              .join("")}</ul><a class="ia-btn${plan.featured ? "" : " alt"}" href="#kontak" style="width:100%">${t(`Pilih ${plan.name}`, `Choose ${plan.name}`)}</a></div>`,
         )
         .join("");
-      body = `<div class="ia-wrap"><div class="ia-center"><span class="ia-eyebrow">Paket Harga</span><h2 class="ia-h2">Pilih paket yang sesuai dengan kebutuhanmu</h2><p class="ia-lead">Mulai gratis, lalu tingkatkan kapan saja. Tanpa biaya tersembunyi, bisa dibatalkan kapan pun.</p></div><div class="ia-grid ia-3">${cards}</div></div>`;
+      body = `<div class="ia-wrap"><div class="ia-center"><span class="ia-eyebrow">${t("Paket Harga", "Pricing Plans")}</span><h2 class="ia-h2">${t("Pilih paket yang sesuai dengan kebutuhanmu", "Choose the plan that fits your needs")}</h2><p class="ia-lead">${t("Mulai gratis, lalu tingkatkan kapan saja. Tanpa biaya tersembunyi, bisa dibatalkan kapan pun.", "Start for free and upgrade anytime. No hidden fees, cancel whenever you like.")}</p></div><div class="ia-grid ia-3">${cards}</div></div>`;
       break;
     }
     case "testimonials": {
       const quotes = [
-        ["Raka Pratama", "Founder, Kopi Nusantara", "RP", "Sejak pakai layanan ini, konversi halaman kami naik hampir dua kali lipat. Timnya responsif dan hasilnya rapi."],
-        ["Sinta Maharani", "Product Lead, Arunika", "SM", "Prosesnya cepat dan menyenangkan. Kami bisa fokus ke pelanggan tanpa direpotkan urusan teknis."],
-        ["Dimas Anggara", "Pemilik Studio Dekat", "DA", "Tampilan barunya terasa lebih profesional dan mudah diakses dari ponsel. Klien langsung memberi apresiasi."],
+        [
+          "Raka Pratama",
+          t("Founder, Kopi Nusantara", "Founder, Kopi Nusantara"),
+          "RP",
+          t(
+            "Sejak pakai layanan ini, konversi halaman kami naik hampir dua kali lipat. Timnya responsif dan hasilnya rapi.",
+            "Since using this service, our page conversions have nearly doubled. The team is responsive and the results are polished.",
+          ),
+        ],
+        [
+          "Sinta Maharani",
+          t("Product Lead, Arunika", "Product Lead, Arunika"),
+          "SM",
+          t(
+            "Prosesnya cepat dan menyenangkan. Kami bisa fokus ke pelanggan tanpa direpotkan urusan teknis.",
+            "The process is fast and enjoyable. We can focus on customers without worrying about technical details.",
+          ),
+        ],
+        [
+          "Dimas Anggara",
+          t("Pemilik Studio Dekat", "Owner, Studio Dekat"),
+          "DA",
+          t(
+            "Tampilan barunya terasa lebih profesional dan mudah diakses dari ponsel. Klien langsung memberi apresiasi.",
+            "The new look feels more professional and works great on mobile. Clients noticed right away.",
+          ),
+        ],
       ]
         .map(
           ([name, role, initials, quote]) =>
             `<div class="ia-card"><div class="ia-stars">★★★★★</div><p class="ia-quote">“${quote}”</p><div class="ia-person"><div class="ia-avatar">${initials}</div><div><div style="font-weight:700;font-size:14.5px">${name}</div><div style="color:var(--mut);font-size:13px">${role}</div></div></div></div>`,
         )
         .join("");
-      body = `<div class="ia-wrap"><div class="ia-center"><span class="ia-eyebrow">Testimoni</span><h2 class="ia-h2">Dipercaya oleh tim yang peduli pada hasil</h2><p class="ia-lead">Cerita nyata dari pelanggan yang sudah merasakan manfaatnya.</p></div><div class="ia-grid ia-3">${quotes}</div></div>`;
+      body = `<div class="ia-wrap"><div class="ia-center"><span class="ia-eyebrow">${t("Testimoni", "Testimonials")}</span><h2 class="ia-h2">${t("Dipercaya oleh tim yang peduli pada hasil", "Trusted by teams who care about results")}</h2><p class="ia-lead">${t("Cerita nyata dari pelanggan yang sudah merasakan manfaatnya.", "Real stories from customers who have felt the difference.")}</p></div><div class="ia-grid ia-3">${quotes}</div></div>`;
       break;
     }
     case "faq": {
       const faqs = [
-        ["Apakah saya butuh kemampuan coding?", "Tidak. Semua bisa diatur langsung dari tampilan: warna, bentuk, font, dan bagian halaman."],
-        ["Bisakah saya mengubah teks sendiri?", "Bisa. Klik teks di pratinjau untuk mengeditnya langsung, atau minta revisi lewat kolom revisi."],
-        ["Apakah kode hasilnya bisa diunduh?", "Tentu. Salin atau unduh kode HTML dan React JSX kapan saja untuk dipakai di proyekmu."],
-        ["Apakah ada biaya tersembunyi?", "Tidak ada. Harga yang tertera sudah termasuk semua fitur di paket yang kamu pilih."],
+        [
+          t("Apakah saya butuh kemampuan coding?", "Do I need coding skills?"),
+          t(
+            "Tidak. Semua bisa diatur langsung dari tampilan: warna, bentuk, font, dan bagian halaman.",
+            "No. Everything can be adjusted right from the visual editor: colors, shapes, fonts, and page sections.",
+          ),
+        ],
+        [
+          t("Bisakah saya mengubah teks sendiri?", "Can I edit the text myself?"),
+          t(
+            "Bisa. Klik teks di pratinjau untuk mengeditnya langsung, atau minta revisi lewat kolom revisi.",
+            "Yes. Click any text in the preview to edit it directly, or ask for changes in the refine box.",
+          ),
+        ],
+        [
+          t("Apakah kode hasilnya bisa diunduh?", "Can I download the result?"),
+          t(
+            "Tentu. Salin atau unduh kode HTML dan React JSX kapan saja untuk dipakai di proyekmu.",
+            "Absolutely. Copy or download the HTML and React JSX code anytime to use in your project.",
+          ),
+        ],
+        [
+          t("Apakah ada biaya tersembunyi?", "Are there any hidden fees?"),
+          t(
+            "Tidak ada. Harga yang tertera sudah termasuk semua fitur di paket yang kamu pilih.",
+            "None. The listed price includes every feature in your chosen plan.",
+          ),
+        ],
       ]
         .map(
           ([q, a], index) =>
             `<details${index === 0 ? " open" : ""}><summary>${q}</summary><p>${a}</p></details>`,
         )
         .join("");
-      body = `<div class="ia-wrap" style="max-width:820px"><div class="ia-center"><span class="ia-eyebrow">FAQ</span><h2 class="ia-h2">Pertanyaan yang sering diajukan</h2><p class="ia-lead">Belum menemukan jawabannya? Hubungi tim kami kapan saja.</p></div><div style="margin-top:36px">${faqs}</div></div>`;
+      body = `<div class="ia-wrap" style="max-width:820px"><div class="ia-center"><span class="ia-eyebrow">FAQ</span><h2 class="ia-h2">${t("Pertanyaan yang sering diajukan", "Frequently asked questions")}</h2><p class="ia-lead">${t("Belum menemukan jawabannya? Hubungi tim kami kapan saja.", "Didn't find what you need? Reach out to our team anytime.")}</p></div><div style="margin-top:36px">${faqs}</div></div>`;
       break;
     }
     case "cta":
-      body = `<div class="ia-wrap"><div class="ia-cta"><h2>Siap membangun sesuatu yang hebat?</h2><p>Mulai hari ini tanpa perlu pengalaman koding. Wujudkan ide menjadi halaman nyata dalam hitungan menit.</p><div class="ia-actions" style="justify-content:center"><a class="ia-btn" href="#kontak">Mulai Sekarang</a><a class="ia-btn alt" href="#faq">Pelajari Dulu</a></div></div></div>`;
+      body = `<div class="ia-wrap"><div class="ia-cta"><h2>${t("Siap membangun sesuatu yang hebat?", "Ready to build something great?")}</h2><p>${t("Mulai hari ini tanpa perlu pengalaman koding. Wujudkan ide menjadi halaman nyata dalam hitungan menit.", "Start today with no coding experience. Turn your idea into a real page in minutes.")}</p><div class="ia-actions" style="justify-content:center"><a class="ia-btn" href="#kontak">${t("Mulai Sekarang", "Get Started")}</a><a class="ia-btn alt" href="#faq">${t("Pelajari Dulu", "Learn More")}</a></div></div></div>`;
       break;
     case "team": {
       const members = [
-        ["Alya Putri", "Creative Director", "AP"],
-        ["Bima Santoso", "Lead Developer", "BS"],
-        ["Citra Lestari", "Product Designer", "CL"],
-        ["Eko Wibowo", "Growth Strategist", "EW"],
+        ["Alya Putri", t("Creative Director", "Creative Director"), "AP"],
+        ["Bima Santoso", t("Lead Developer", "Lead Developer"), "BS"],
+        ["Citra Lestari", t("Product Designer", "Product Designer"), "CL"],
+        ["Eko Wibowo", t("Growth Strategist", "Growth Strategist"), "EW"],
       ]
         .map(
           ([name, role, initials]) =>
             `<div class="ia-card ia-center"><div class="ia-avatar" style="width:64px;height:64px;font-size:18px;margin:0 auto 16px">${initials}</div><h3>${name}</h3><p>${role}</p></div>`,
         )
         .join("");
-      body = `<div class="ia-wrap"><div class="ia-center"><span class="ia-eyebrow">Tim Kami</span><h2 class="ia-h2">Orang-orang di balik karya terbaik</h2><p class="ia-lead">Tim kecil yang berpengalaman dan peduli pada setiap detail.</p></div><div class="ia-grid ia-4">${members}</div></div>`;
+      body = `<div class="ia-wrap"><div class="ia-center"><span class="ia-eyebrow">${t("Tim Kami", "Our Team")}</span><h2 class="ia-h2">${t("Orang-orang di balik karya terbaik", "The people behind great work")}</h2><p class="ia-lead">${t("Tim kecil yang berpengalaman dan peduli pada setiap detail.", "A small, experienced team that cares about every detail.")}</p></div><div class="ia-grid ia-4">${members}</div></div>`;
       break;
     }
     case "process": {
       const steps = [
-        ["01", "Riset & tujuan", "Kami memahami kebutuhan, audiens, dan tujuan utama sebelum menyusun rencana."],
-        ["02", "Rancang & susun", "Struktur konten dan tampilan disusun agar pesan tersampaikan dengan jelas."],
-        ["03", "Bangun & uji", "Setiap bagian dibangun rapi, diuji di berbagai perangkat, dan disempurnakan."],
-        ["04", "Luncurkan & evaluasi", "Halaman diluncurkan, dipantau, lalu dioptimalkan berdasarkan data nyata."],
+        [
+          "01",
+          t("Riset & tujuan", "Research & goals"),
+          t(
+            "Kami memahami kebutuhan, audiens, dan tujuan utama sebelum menyusun rencana.",
+            "We understand your needs, audience, and main goals before making a plan.",
+          ),
+        ],
+        [
+          "02",
+          t("Rancang & susun", "Design & structure"),
+          t(
+            "Struktur konten dan tampilan disusun agar pesan tersampaikan dengan jelas.",
+            "Content and visual structure are arranged so your message lands clearly.",
+          ),
+        ],
+        [
+          "03",
+          t("Bangun & uji", "Build & test"),
+          t(
+            "Setiap bagian dibangun rapi, diuji di berbagai perangkat, dan disempurnakan.",
+            "Every section is built cleanly, tested across devices, and refined.",
+          ),
+        ],
+        [
+          "04",
+          t("Luncurkan & evaluasi", "Launch & evaluate"),
+          t(
+            "Halaman diluncurkan, dipantau, lalu dioptimalkan berdasarkan data nyata.",
+            "The page is launched, monitored, and optimized using real data.",
+          ),
+        ],
       ]
         .map(
           ([num, title, text]) =>
             `<div class="ia-card"><div class="ia-num" style="font-size:26px">${num}</div><h3 style="margin-top:14px">${title}</h3><p>${text}</p></div>`,
         )
         .join("");
-      body = `<div class="ia-wrap"><div class="ia-center"><span class="ia-eyebrow">Cara Kerja</span><h2 class="ia-h2">Empat langkah sederhana menuju hasil terbaik</h2><p class="ia-lead">Proses yang jelas dan transparan di setiap tahap.</p></div><div class="ia-grid ia-4">${steps}</div></div>`;
+      body = `<div class="ia-wrap"><div class="ia-center"><span class="ia-eyebrow">${t("Cara Kerja", "How It Works")}</span><h2 class="ia-h2">${t("Empat langkah sederhana menuju hasil terbaik", "Four simple steps to a great result")}</h2><p class="ia-lead">${t("Proses yang jelas dan transparan di setiap tahap.", "A clear, transparent process at every stage.")}</p></div><div class="ia-grid ia-4">${steps}</div></div>`;
       break;
     }
     case "showcase": {
-      const labels = ["Identitas Merek", "Aplikasi Mobile", "Situs Perusahaan", "Kemasan Produk", "Kampanye Digital", "Platform Edukasi"];
+      const labels = [
+        t("Identitas Merek", "Brand Identity"),
+        t("Aplikasi Mobile", "Mobile App"),
+        t("Situs Perusahaan", "Company Website"),
+        t("Kemasan Produk", "Product Packaging"),
+        t("Kampanye Digital", "Digital Campaign"),
+        t("Platform Edukasi", "Learning Platform"),
+      ];
       const tiles = labels
         .map((label, index) => {
           const angle = 120 + index * 24;
@@ -219,15 +340,15 @@ export function buildAddedSection(
           return `<div class="ia-tile" style="background:${background}">${label}</div>`;
         })
         .join("");
-      body = `<div class="ia-wrap"><div class="ia-center"><span class="ia-eyebrow">Galeri Karya</span><h2 class="ia-h2">Beberapa karya pilihan yang kami banggakan</h2><p class="ia-lead">Setiap proyek dikerjakan dengan pendekatan yang disesuaikan.</p></div><div class="ia-grid ia-3">${tiles}</div></div>`;
+      body = `<div class="ia-wrap"><div class="ia-center"><span class="ia-eyebrow">${t("Galeri Karya", "Selected Work")}</span><h2 class="ia-h2">${t("Beberapa karya pilihan yang kami banggakan", "A few selected projects we're proud of")}</h2><p class="ia-lead">${t("Setiap proyek dikerjakan dengan pendekatan yang disesuaikan.", "Every project is approached with a tailored strategy.")}</p></div><div class="ia-grid ia-3">${tiles}</div></div>`;
       break;
     }
     case "contact":
     default: {
-      body = `<div class="ia-wrap"><div class="ia-two"><div><span class="ia-eyebrow">Kontak</span><h2 class="ia-h2">Ada pertanyaan? Kami siap membantu</h2><p class="ia-lead">Ceritakan kebutuhanmu, tim kami akan membalas dalam 1×24 jam kerja.</p><div style="margin-top:26px;display:grid;gap:12px;color:var(--mut);font-size:14.5px"><div>✉️ halo@contoh.id</div><div>📞 +62 812-3456-7890</div><div>📍 Jakarta, Indonesia</div></div></div><div class="ia-card"><div class="ia-form"><input type="text" placeholder="Nama lengkap" aria-label="Nama lengkap" /><input type="email" placeholder="Email" aria-label="Email" /><textarea rows="4" placeholder="Ceritakan kebutuhanmu…" aria-label="Pesan"></textarea><button type="button" class="ia-btn" style="width:100%">Kirim Pesan</button></div></div></div></div>`;
+      body = `<div class="ia-wrap"><div class="ia-two"><div><span class="ia-eyebrow">${t("Kontak", "Contact")}</span><h2 class="ia-h2">${t("Ada pertanyaan? Kami siap membantu", "Have a question? We're here to help")}</h2><p class="ia-lead">${t("Ceritakan kebutuhanmu, tim kami akan membalas dalam 1×24 jam kerja.", "Tell us what you need and our team will reply within one business day.")}</p><div style="margin-top:26px;display:grid;gap:12px;color:var(--mut);font-size:14.5px"><div>✉️ halo@contoh.id</div><div>📞 +62 812-3456-7890</div><div>📍 Jakarta, Indonesia</div></div></div><div class="ia-card"><div class="ia-form"><input type="text" placeholder="${t("Nama lengkap", "Full name")}" aria-label="${t("Nama lengkap", "Full name")}" /><input type="email" placeholder="Email" aria-label="Email" /><textarea rows="4" placeholder="${t("Ceritakan kebutuhanmu…", "Tell us what you need…")}" aria-label="${t("Pesan", "Message")}"></textarea><button type="button" class="ia-btn" style="width:100%">${t("Kirim Pesan", "Send Message")}</button></div></div></div></div>`;
       break;
     }
   }
 
-  return `<style>${css}</style>\n<section class="${scope}" data-inspire-added="true">${body}</section>`;
+  return `<style>${css}</style>\n<section class="${scope}" data-inspire-added="true" data-inspire-id="${safeId}">${body}</section>`;
 }

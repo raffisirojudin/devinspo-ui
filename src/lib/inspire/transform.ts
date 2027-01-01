@@ -9,6 +9,7 @@ import {
   INSPIRE_GEOMETRIES,
   INSPIRE_TONES,
   type InspireAnalysis,
+  type InspireBlockClone,
   type InspireElementEdit,
   type InspireElementTarget,
   type InspireFontPreset,
@@ -30,6 +31,12 @@ import {
   type DetectedBlock,
   type HtmlNode,
 } from "./analysis";
+import {
+  applyImageEdits,
+  buildElementStyleCss,
+  findOpeningTagEnd,
+  setTagAttribute,
+} from "./element-edits";
 import { buildAddedSection } from "./sections";
 
 const MARKER = "<!--DEVINSPO_ADDED-->";
@@ -76,21 +83,97 @@ function insertBeforeHeadClose(html: string, snippet: string): string {
   return `${html}\n${snippet}`;
 }
 
-function buildSkeleton(base: string, blocks: DetectedBlock[], hidden: Set<string>, footerKey: string | null): string {
+interface SkeletonEntry {
+  token: string;
+  block: DetectedBlock;
+  clone?: InspireBlockClone;
+}
+
+function buildBlockSequence(
+  blocks: DetectedBlock[],
+  clones: InspireBlockClone[],
+  order: string[] | undefined,
+): SkeletonEntry[] {
+  const blockMap = new Map(blocks.map((block) => [block.key, block]));
+  const cloneMap = new Map(clones.map((clone) => [`clone:${clone.id}`, clone]));
+  const seenBlocks = new Set<string>();
+  const seenClones = new Set<string>();
+  const sequence: SkeletonEntry[] = [];
+  const push = (token: string): void => {
+    if (token.startsWith("clone:")) {
+      const clone = cloneMap.get(token);
+      if (!clone || seenClones.has(clone.id)) return;
+      const source = blockMap.get(clone.sourceKey);
+      if (!source) return;
+      seenClones.add(clone.id);
+      sequence.push({ token, block: source, clone });
+      return;
+    }
+    const block = blockMap.get(token);
+    if (!block || seenBlocks.has(token)) return;
+    seenBlocks.add(token);
+    sequence.push({ token, block });
+  };
+  for (const token of order ?? []) push(token);
+  for (const block of blocks) push(block.key);
+  for (const clone of clones) push(`clone:${clone.id}`);
+  return sequence;
+}
+
+/** Ordered block tokens (source keys + `clone:<id>`) for section operations. */
+export function resolveBlockTokens(
+  blocks: DetectedBlock[],
+  clones: InspireBlockClone[] = [],
+  order?: string[],
+): string[] {
+  return buildBlockSequence(blocks.slice().sort((a, b) => a.start - b.start), clones, order).map((entry) => entry.token);
+}
+
+function markBlockSlice(slice: string, token: string): string {
+  if (!slice.startsWith("<")) return slice;
+  const openEnd = findOpeningTagEnd(slice, 0);
+  if (openEnd === -1) return slice;
+  const opening = slice.slice(0, openEnd);
+  return `${setTagAttribute(opening, "data-devinspo-block", token)}${slice.slice(openEnd)}`;
+}
+
+function buildSkeleton(
+  base: string,
+  blocks: DetectedBlock[],
+  hidden: Set<string>,
+  footerKey: string | null,
+  clones: InspireBlockClone[] = [],
+  order?: string[],
+  annotate = false,
+): string {
   const sorted = blocks.slice().sort((a, b) => a.start - b.start);
+  const sequence = buildBlockSequence(sorted, clones, order);
+  const slots: SkeletonEntry[][] = sorted.map(() => []);
+  if (sorted.length > 0) {
+    sequence.forEach((entry, index) => {
+      slots[Math.min(index, sorted.length - 1)].push(entry);
+    });
+  }
+
   let out = "";
   let last = 0;
   let marked = false;
-
-  for (const block of sorted) {
-    if (block.start < last) continue;
-    out += base.slice(last, block.start);
-    if (!marked && footerKey && block.key === footerKey) {
-      out += MARKER;
-      marked = true;
+  for (let index = 0; index < sorted.length; index++) {
+    const placeholder = sorted[index];
+    if (placeholder.start < last) continue;
+    out += base.slice(last, placeholder.start);
+    const pieces: string[] = [];
+    for (const entry of slots[index]) {
+      if (hidden.has(entry.block.key)) continue;
+      if (!marked && footerKey && entry.token === footerKey) {
+        pieces.push(MARKER);
+        marked = true;
+      }
+      const slice = base.slice(entry.block.start, entry.block.end);
+      pieces.push(annotate ? markBlockSlice(slice, entry.token) : slice);
     }
-    if (!hidden.has(block.key)) out += base.slice(block.start, block.end);
-    last = block.end;
+    out += pieces.join("\n");
+    last = placeholder.end;
   }
   out += base.slice(last);
   if (!marked) out = insertBeforeBodyClose(out, MARKER);
@@ -691,6 +774,12 @@ export interface RenderInspireOptions {
    * HTML reflects only structural/text edits (used as AI editing context).
    */
   visual?: boolean;
+  /**
+   * When true, detected source/clone blocks get preview-only
+   * `data-devinspo-block` markers so the element picker can map clicks to a
+   * section. Never enable this for stored/exported HTML.
+   */
+  annotate?: boolean;
 }
 
 export function renderInspireHtml(state: InspireState, options: RenderInspireOptions = {}): string {
@@ -699,7 +788,15 @@ export function renderInspireHtml(state: InspireState, options: RenderInspireOpt
   const blocks = detectInspireBlocks(state.baseHtml);
   const hidden = new Set(state.hiddenSections);
   const visibleFooter = blocks.find((block) => block.kind === "footer" && !hidden.has(block.key));
-  let html = buildSkeleton(state.baseHtml, blocks, hidden, visibleFooter ? visibleFooter.key : null);
+  let html = buildSkeleton(
+    state.baseHtml,
+    blocks,
+    hidden,
+    visibleFooter ? visibleFooter.key : null,
+    state.sectionClones,
+    state.blockOrder,
+    options.annotate === true,
+  );
   const colors = effectiveInspireColors(state, analysis);
 
   if (visual && state.tone !== "original") {
@@ -709,13 +806,16 @@ export function renderInspireHtml(state: InspireState, options: RenderInspireOpt
   html = applyElementEdits(html, state.elementEdits);
 
   if (state.addedSections.length > 0) {
+    const lang = state.contentLang ?? "id";
     const addedHtml = state.addedSections
-      .map((section) => buildAddedSection(section.kind, section.id, colors, analysis.isDark))
+      .map((section) => buildAddedSection(section.kind, section.id, colors, analysis.isDark, lang))
       .join("\n");
     html = html.split(MARKER).join(addedHtml);
   } else {
     html = html.split(MARKER).join("");
   }
+
+  html = applyImageEdits(html, state.imageEdits);
 
   if (state.textEdits.length > 0) {
     html = applyTextEdits(html, state.textEdits);
@@ -734,6 +834,8 @@ export function renderInspireHtml(state: InspireState, options: RenderInspireOpt
     if (geo) cssParts.push(geo);
     if (font && font.id !== "original" && font.heading) cssParts.push(fontCss(font));
     if (tweakResult && tweakResult.css.length > 0) cssParts.push(...tweakResult.css);
+    const elementCss = buildElementStyleCss(state.elementStyles);
+    if (elementCss) cssParts.push(elementCss);
     if (cssParts.length > 0) {
       html = insertBeforeHeadClose(html, `  <style data-devinspo-inspire="1">\n${cssParts.join("\n")}\n  </style>\n`);
     }
@@ -762,13 +864,18 @@ const TEXT_EDITOR_SCRIPT = `<script ${INSPIRE_EDITOR_MARK}>
   var HOST = 'devinspo-inspire-host';
   var SOURCE = 'devinspo-inspire';
   var SEL = 'h1,h2,h3,h4,h5,h6,p,a,button,li,span,strong,em,b,label,blockquote,figcaption,small,dt,dd,summary,td,th';
+  var PICK = 'img,h1,h2,h3,h4,h5,h6,p,a,button,li,span,strong,em,b,label,blockquote,figcaption,small,dt,dd,summary,td,th,section,header,footer,article,aside,nav,figure,div';
   var editMode = false;
+  var selectMode = false;
   var active = null;
   var hoverEl = null;
+  var selectedEl = null;
   var style = document.createElement('style');
   style.textContent =
     'html.dvs-edit-mode, html.dvs-edit-mode body, html.dvs-edit-mode body * { cursor: text !important; }' +
-    '[data-insp-editing="1"] { outline: 2px solid #8b5cf6 !important; outline-offset: 3px !important; border-radius: 4px; background-color: rgba(139,92,246,.10) !important; }';
+    'html.dvs-select-mode, html.dvs-select-mode body, html.dvs-select-mode body * { cursor: crosshair !important; }' +
+    '[data-insp-editing="1"] { outline: 2px solid #8b5cf6 !important; outline-offset: 3px !important; border-radius: 4px; background-color: rgba(139,92,246,.10) !important; }' +
+    '[data-insp-selected="1"] { outline: 2px solid #38bdf8 !important; outline-offset: 3px !important; border-radius: 3px; }';
   (document.head || document.documentElement).appendChild(style);
   if (document.documentElement) document.documentElement.setAttribute('data-devinspo-editor-ready', '1');
 
@@ -838,6 +945,81 @@ const TEXT_EDITOR_SCRIPT = `<script ${INSPIRE_EDITOR_MARK}>
     return target;
   }
 
+  function pickTargetAt(node) {
+    var el = node && node.nodeType === 3 ? node.parentElement : node;
+    if (!el || !el.closest) return null;
+    if (el.closest('script,style,noscript,template')) return null;
+    var target = el.closest(PICK) || el;
+    if (target === document.documentElement || target === document.body || target === document.head) return null;
+    if (blocked(target)) return null;
+    return target;
+  }
+
+  function parseRgb(value) {
+    var m = /^rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)(?:\\s*,\\s*([\\d.]+))?\\s*\\)$/.exec(String(value || ''));
+    if (!m) return null;
+    return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
+  }
+
+  function solidColor(value) {
+    var c = parseRgb(value);
+    if (!c || c.a < 0.05) return '';
+    function hex(n) {
+      var h = Math.max(0, Math.min(255, n)).toString(16);
+      return h.length < 2 ? '0' + h : h;
+    }
+    return '#' + hex(c.r) + hex(c.g) + hex(c.b);
+  }
+
+  function elementSelector(el) {
+    var parts = [];
+    var cur = el;
+    while (cur && cur.nodeType === 1) {
+      var tag = cur.tagName.toLowerCase();
+      if (tag === 'html' || tag === 'body') {
+        parts.unshift(tag);
+        cur = cur.parentElement;
+        continue;
+      }
+      var idx = 1;
+      var sib = cur.previousElementSibling;
+      while (sib) {
+        if (sib.tagName === cur.tagName) idx++;
+        sib = sib.previousElementSibling;
+      }
+      parts.unshift(tag + (idx > 1 ? ':nth-of-type(' + idx + ')' : ''));
+      cur = cur.parentElement;
+    }
+    return parts.join(' > ');
+  }
+
+  function describe(el) {
+    var tag = el.tagName.toLowerCase();
+    var text = normalize(el.innerText || el.textContent || '').slice(0, 140);
+    var labelSource = el.getAttribute('aria-label') || el.getAttribute('alt') || text || tag;
+    var cs = window.getComputedStyle(el);
+    var blockEl = el.closest ? el.closest('[data-devinspo-block]') : null;
+    var addedEl = el.closest ? el.closest('[data-inspire-id]') : null;
+    var align = cs.textAlign === 'center' || cs.textAlign === 'right' ? cs.textAlign : 'left';
+    return {
+      source: SOURCE,
+      type: 'element-select',
+      selector: elementSelector(el),
+      tag: tag,
+      label: normalize(labelSource).slice(0, 80),
+      text: text,
+      color: solidColor(cs.color),
+      background: solidColor(cs.backgroundColor),
+      fontSize: Math.round(parseFloat(cs.fontSize) || 16) + 'px',
+      fontWeight: String(cs.fontWeight || '400'),
+      textAlign: align,
+      src: tag === 'img' ? (el.getAttribute('src') || '') : '',
+      alt: tag === 'img' ? (el.getAttribute('alt') || '') : '',
+      blockKey: blockEl ? (blockEl.getAttribute('data-devinspo-block') || '') : '',
+      addedId: addedEl ? (addedEl.getAttribute('data-inspire-id') || '') : ''
+    };
+  }
+
   function clearHover() {
     if (!hoverEl) return;
     hoverEl.style.outline = '';
@@ -846,23 +1028,52 @@ const TEXT_EDITOR_SCRIPT = `<script ${INSPIRE_EDITOR_MARK}>
     hoverEl = null;
   }
 
-  document.addEventListener('mouseover', function (ev) {
-    if (!editMode || active) return;
-    var el = hoverTargetAt(ev.clientX, ev.clientY);
-    if (!el) { clearHover(); return; }
+  function applyHover(el) {
     if (hoverEl === el) return;
     clearHover();
+    if (!el) return;
     hoverEl = el;
     el.setAttribute('data-insp-hover', '1');
-    el.style.outline = '1.5px dashed rgba(139,92,246,.8)';
-    el.style.outlineOffset = '3px';
+    if (el !== selectedEl) {
+      el.style.outline = selectMode ? '1.5px dashed rgba(56,189,248,.9)' : '1.5px dashed rgba(139,92,246,.8)';
+      el.style.outlineOffset = '3px';
+    }
+  }
+
+  document.addEventListener('mouseover', function (ev) {
+    if (active) return;
+    if (selectMode) {
+      applyHover(pickTargetAt(ev.target));
+      return;
+    }
+    if (!editMode) return;
+    var el = hoverTargetAt(ev.clientX, ev.clientY);
+    if (!el) { clearHover(); return; }
+    applyHover(el);
   });
   document.addEventListener('mouseout', function (ev) {
-    if (!editMode || active || !hoverEl) return;
+    if (active || !hoverEl) return;
     var next = ev.relatedTarget;
     if (next && hoverEl.contains && hoverEl.contains(next)) return;
     clearHover();
   });
+
+  function clearSelected() {
+    if (!selectedEl) return;
+    try { selectedEl.removeAttribute('data-insp-selected'); } catch (err) {}
+    selectedEl = null;
+  }
+
+  function setSelected(el, silent) {
+    clearHover();
+    clearSelected();
+    selectedEl = el;
+    if (!el) return;
+    el.setAttribute('data-insp-selected', '1');
+    if (!silent) {
+      try { window.parent.postMessage(describe(el), '*'); } catch (err) {}
+    }
+  }
 
   function finish(save) {
     if (!active) return;
@@ -950,6 +1161,16 @@ const TEXT_EDITOR_SCRIPT = `<script ${INSPIRE_EDITOR_MARK}>
   }, true);
 
   document.addEventListener('click', function (ev) {
+    if (selectMode) {
+      if (active) return;
+      if (ev.button !== undefined && ev.button !== 0) return;
+      var target = pickTargetAt(ev.target);
+      if (!target) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      setSelected(target, false);
+      return;
+    }
     if (active) {
       if (ev.target === active.wrapper || (active.wrapper.contains && active.wrapper.contains(ev.target))) {
         ev.preventDefault();
@@ -975,6 +1196,22 @@ const TEXT_EDITOR_SCRIPT = `<script ${INSPIRE_EDITOR_MARK}>
       if (!editMode) {
         clearHover();
         if (active) finish(true);
+      }
+    } else if (data.type === 'set-select-mode') {
+      selectMode = !!data.active;
+      if (document.documentElement) document.documentElement.classList.toggle('dvs-select-mode', selectMode);
+      clearHover();
+      if (!selectMode) clearSelected();
+    } else if (data.type === 'select-element') {
+      var wanted = typeof data.selector === 'string' ? data.selector : '';
+      if (!wanted || !/^[a-z0-9:()>\\s-]+$/i.test(wanted)) { clearSelected(); return; }
+      var found = null;
+      try { found = document.querySelector(wanted); } catch (err) { found = null; }
+      if (found && found.nodeType === 1) {
+        setSelected(found, true);
+      } else {
+        clearSelected();
+        try { window.parent.postMessage({ source: SOURCE, type: 'element-missing', selector: wanted }, '*'); } catch (err) {}
       }
     } else if (data.type === 'cancel-edit') {
       finish(false);

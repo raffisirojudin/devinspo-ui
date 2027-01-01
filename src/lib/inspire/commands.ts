@@ -27,6 +27,7 @@ import {
   locateInspireElement,
   renderInspireHtml,
   replaceTextNode,
+  resolveBlockTokens,
 } from "./transform";
 
 export interface InspireInstructionResult {
@@ -164,8 +165,10 @@ const HELP_REPLY =
   "• Warna: “ganti warna utama ke biru”, “warna aksen #f97316”, “warna asli”.\n" +
   "• Bentuk & font: “buat sudut kapsul”, “ganti font ke editorial”.\n" +
   "• Tampilan: “buat tema gelap”, “perbesar judul”, “perkecil teks”, “tampilan lebih lega”, “tombol jadi kapsul”, “tanpa bayangan”, “matikan animasi”.\n" +
-  "• Bagian: “tambah bagian FAQ”, “hapus bagian pricing”, “tampilkan lagi footer”, “hapus bagian kedua”.\n" +
+  "• Bagian: “tambah bagian FAQ”, “hapus bagian pricing”, “tampilkan lagi footer”, “hapus bagian kedua”, “duplikat bagian hero”, “pindah bagian testimoni ke atas”.\n" +
+  "• Bahasa konten: “bahasa inggris” / “bahasa indonesia” untuk section tambahan.\n" +
   "• Teks: “ganti judul menjadi Halo Dunia”, “ganti teks 'Mulai' menjadi 'Coba'”, “reset edit teks”, atau klik Edit teks di kanvas.\n" +
+  "• Elemen: tombol “Pilih elemen” di kanvas untuk ganti warna, ukuran huruf, ketebalan, perataan, gambar, hingga duplikat/pindah/hapus bagian.\n" +
   "Bisa juga gabungkan beberapa perintah dengan “dan”, mis. “buat tema gelap dan tambah FAQ”.";
 
 const FALLBACK_REPLY =
@@ -552,12 +555,204 @@ function parseOrdinalIndex(lower: string, total: number): number | null {
 function resetSections(state: InspireState): SingleResult {
   const hiddenCount = state.hiddenSections.length;
   const addedCount = state.addedSections.length;
-  if (hiddenCount === 0 && addedCount === 0) {
+  const cloneCount = state.sectionClones?.length ?? 0;
+  if (hiddenCount === 0 && addedCount === 0 && cloneCount === 0 && !state.blockOrder) {
     return { state, reply: "Bagian halaman sudah dalam kondisi awal.", changed: false, understood: true };
   }
   return {
-    state: { ...state, hiddenSections: [], addedSections: [] },
-    reply: `Semua perubahan bagian direset (${hiddenCount} bagian ditampilkan lagi, ${addedCount} bagian tambahan dihapus).`,
+    state: {
+      ...state,
+      hiddenSections: [],
+      addedSections: [],
+      blockOrder: undefined,
+      sectionClones: undefined,
+    },
+    reply:
+      `Semua perubahan bagian direset (${hiddenCount} bagian ditampilkan lagi, ${addedCount} bagian tambahan` +
+      `${cloneCount > 0 ? ` dan ${cloneCount} duplikat` : ""} dihapus).`,
+    changed: true,
+    understood: true,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Content language (ID / EN)                                          */
+/* ------------------------------------------------------------------ */
+
+function handleContentLang(state: InspireState, lower: string): SingleResult | null {
+  const enRe =
+    /\b(?:bahasa(?:nya)?\s+(?:inggris|english)|(?:ganti|ubah|pakai|gunakan|set|jadi(?:kan)?)\s+(?:bahasa|language|konten|copy)\s+(?:bagian\s+|tambahan\s+)?(?:ke\s+|jadi\s+|menjadi\s+)?(?:inggris|english)|(?:konten|copy|teks|section|bagian)\s+(?:bahasa\s+)?(?:inggris|english)|english\s+(?:copy|content|sections?|text)|in\s+english)\b/;
+  const idRe =
+    /\b(?:bahasa(?:nya)?\s+(?:indonesia|indonesian)|(?:ganti|ubah|pakai|gunakan|set|jadi(?:kan)?)\s+(?:bahasa|language|konten|copy)\s+(?:bagian\s+|tambahan\s+)?(?:ke\s+|jadi\s+|menjadi\s+)?(?:indonesia|indonesian)|(?:konten|copy|teks|section|bagian)\s+(?:bahasa\s+)?(?:indonesia|indonesian)|indonesian\s+(?:copy|content|sections?|text))\b/;
+  const enMatch = enRe.exec(lower);
+  const idMatch = idRe.exec(lower);
+  if (!enMatch && !idMatch) return null;
+  const target: "id" | "en" =
+    enMatch && idMatch ? (enMatch.index > idMatch.index ? "en" : "id") : enMatch ? "en" : "id";
+  const current = state.contentLang ?? "id";
+  const label = target === "en" ? "Inggris" : "Indonesia";
+  if (current === target) {
+    return { state, reply: `Bahasa konten bagian tambahan sudah ${label}.`, changed: false, understood: true };
+  }
+  const hasAdded = state.addedSections.length > 0;
+  return {
+    state: { ...state, contentLang: target },
+    reply: hasAdded
+      ? `Bahasa konten bagian tambahan diubah ke ${label}.`
+      : `Bahasa konten diatur ke ${label} (berlaku saat kamu menambah bagian baru).`,
+    changed: true,
+    understood: true,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Section reorder / duplicate commands                                */
+/* ------------------------------------------------------------------ */
+
+function handleSectionOps(state: InspireState, lower: string): SingleResult | null {
+  const dupWord = /\b(duplikat(?:kan)?|gandakan|duplicate|clone|kopi|salin)\b/.test(lower);
+  const moveWord = /\b(pindah(?:kan)?|geser|naikkan|turunkan|move|swap|tukar|urutkan)\b/.test(lower);
+  if (!dupWord && !moveWord) return null;
+  const hasTargetWord =
+    /\b(bagian|section|seksi|blok|hero|navbar|footer|pricing|faq|testimoni|fitur|keunggulan|statistik|tim|kontak|galeri|proses|cta)\b/.test(
+      lower,
+    );
+  if (!hasTargetWord) return null;
+
+  const blocks = detectInspireBlocks(state.baseHtml);
+  const clones = state.sectionClones ?? [];
+  const hidden = new Set(state.hiddenSections);
+  const tokens = resolveBlockTokens(blocks, clones, state.blockOrder);
+  const blockMap = new Map(blocks.map((block) => [block.key, block]));
+  const sourceKeyOf = (token: string): string => {
+    if (!token.startsWith("clone:")) return token;
+    return clones.find((clone) => clone.id === token.slice(6))?.sourceKey ?? "";
+  };
+  const visible = tokens.filter((token) => !hidden.has(sourceKeyOf(token)));
+  const kinds = detectSectionKinds(lower);
+
+  let targetToken: string | null = null;
+  let targetAddedId: string | null = null;
+  if (kinds.length > 0) {
+    const kind = kinds[0];
+    const found = visible.find((token) => blockMap.get(sourceKeyOf(token))?.kind === kind);
+    if (found) targetToken = found;
+    else {
+      const added = state.addedSections.find((item) => item.kind === kind);
+      if (added) targetAddedId = added.id;
+    }
+  } else {
+    const ordinal = parseOrdinalIndex(lower, visible.length);
+    if (ordinal !== null && ordinal >= 0 && ordinal < visible.length) targetToken = visible[ordinal];
+  }
+  if (!targetToken && !targetAddedId) {
+    return {
+      state,
+      reply: "Bagian yang dimaksud tidak ditemukan. Sebut nama bagian (mis. hero, pricing, footer) atau nomornya.",
+      changed: false,
+      understood: true,
+    };
+  }
+
+  const labelFor = (): string => {
+    if (targetAddedId) {
+      const added = state.addedSections.find((item) => item.id === targetAddedId);
+      return added ? INSPIRE_SECTION_LABELS[added.kind] : "Tambahan";
+    }
+    const block = blockMap.get(sourceKeyOf(targetToken as string));
+    return block ? INSPIRE_SECTION_LABELS[block.kind] : "Bagian";
+  };
+  const label = labelFor();
+
+  if (dupWord) {
+    if (targetAddedId) {
+      const index = state.addedSections.findIndex((item) => item.id === targetAddedId);
+      const source = state.addedSections[index];
+      const id = `add_${source.kind}_${Date.now().toString(36)}_${state.addedSections.length}`;
+      const next = [...state.addedSections.slice(0, index + 1), { id, kind: source.kind }, ...state.addedSections.slice(index + 1)];
+      return {
+        state: { ...state, addedSections: next },
+        reply: `Bagian ${label} diduplikasi.`,
+        changed: true,
+        understood: true,
+      };
+    }
+    const token = targetToken as string;
+    const sourceKey = sourceKeyOf(token);
+    const id = `clone_${Date.now().toString(36)}_${clones.length}`;
+    const tokenIndex = tokens.indexOf(token);
+    const nextTokens = tokens.slice();
+    nextTokens.splice(tokenIndex + 1, 0, `clone:${id}`);
+    return {
+      state: {
+        ...state,
+        sectionClones: [...clones, { id, sourceKey }],
+        blockOrder: nextTokens,
+      },
+      reply: `Bagian ${label} diduplikasi tepat di bawahnya.`,
+      changed: true,
+      understood: true,
+    };
+  }
+
+  // Move up / down.
+  const base = lower.replace(/\b(geser|pindah(?:kan)?|move|urutkan)\b/g, " ").trim();
+  const isUp =
+    /\b(ke\s+atas|atas|naik(?:kan)?|sebelum(?:nya)?|di\s+atas|move\s+up|up)\b/.test(base) ||
+    /\bnaik\b/.test(lower);
+  const isDown =
+    /\b(ke\s+ bawah|bawah|turun(?:kan)?|setelah(?:nya)?|di\s+bawah|move\s+down|down)\b/.test(base) ||
+    /\bturun\b/.test(lower);
+  const direction = isUp && !isDown ? "up" : isDown && !isUp ? "down" : null;
+  if (!direction) {
+    return {
+      state,
+      reply: `Sebutkan arah pemindahan, mis. “pindah bagian ${label} ke atas” atau “ke bawah”.`,
+      changed: false,
+      understood: true,
+    };
+  }
+
+  if (targetAddedId) {
+    const index = state.addedSections.findIndex((item) => item.id === targetAddedId);
+    const swapWith = direction === "up" ? index - 1 : index + 1;
+    if (swapWith < 0 || swapWith >= state.addedSections.length) {
+      return {
+        state,
+        reply: `Bagian ${label} sudah berada di urutan paling ${direction === "up" ? "atas" : "bawah"}.`,
+        changed: false,
+        understood: true,
+      };
+    }
+    const next = state.addedSections.slice();
+    [next[index], next[swapWith]] = [next[swapWith], next[index]];
+    return {
+      state: { ...state, addedSections: next },
+      reply: `Bagian ${label} dipindahkan ke ${direction === "up" ? "atas" : "bawah"}.`,
+      changed: true,
+      understood: true,
+    };
+  }
+
+  const token = targetToken as string;
+  const visibleIndex = visible.indexOf(token);
+  const neighborIndex = direction === "up" ? visibleIndex - 1 : visibleIndex + 1;
+  if (neighborIndex < 0 || neighborIndex >= visible.length) {
+    return {
+      state,
+      reply: `Bagian ${label} sudah berada di urutan paling ${direction === "up" ? "atas" : "bawah"}.`,
+      changed: false,
+      understood: true,
+    };
+  }
+  const neighbor = visible[neighborIndex];
+  const nextTokens = tokens.slice();
+  const fromIndex = nextTokens.indexOf(token);
+  const toIndex = nextTokens.indexOf(neighbor);
+  [nextTokens[fromIndex], nextTokens[toIndex]] = [nextTokens[toIndex], nextTokens[fromIndex]];
+  return {
+    state: { ...state, blockOrder: nextTokens },
+    reply: `Bagian ${label} dipindahkan ke ${direction === "up" ? "atas" : "bawah"}.`,
     changed: true,
     understood: true,
   };
@@ -855,6 +1050,10 @@ function isCleanState(state: InspireState): boolean {
     state.addedSections.length === 0 &&
     state.textEdits.length === 0 &&
     (state.elementEdits?.length ?? 0) === 0 &&
+    (state.elementStyles?.length ?? 0) === 0 &&
+    (state.imageEdits?.length ?? 0) === 0 &&
+    (state.sectionClones?.length ?? 0) === 0 &&
+    !state.blockOrder &&
     !hasTweaks
   );
 }
@@ -896,6 +1095,10 @@ function handleFullReset(state: InspireState, lower: string): SingleResult | nul
       textEdits: [],
       elementEdits: undefined,
       tweaks: undefined,
+      blockOrder: undefined,
+      sectionClones: undefined,
+      elementStyles: undefined,
+      imageEdits: undefined,
     },
     reply: "Semua perubahan visual dan teks dikembalikan ke kondisi awal halaman.",
     changed: true,
@@ -1785,6 +1988,12 @@ function applySingle(state: InspireState, instruction: string): SingleResult {
   if (result) return result;
 
   result = handleFullReset(state, lower);
+  if (result) return result;
+
+  result = handleContentLang(state, lower);
+  if (result) return result;
+
+  result = handleSectionOps(state, lower);
   if (result) return result;
 
   result = handleSections(state, lower);

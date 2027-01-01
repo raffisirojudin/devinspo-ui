@@ -74,6 +74,11 @@ export interface DesignVersion {
   createdAt: number;
   /** Present when the version was imported/edited in Mode Inspirasi. */
   inspire?: InspireState;
+  /**
+   * Groups a version with the lineage it was directly edited from so the
+   * preview keeps inline/pick edit modes active after an in-place edit.
+   */
+  lineageId?: string;
 }
 
 export interface SavedDesign {

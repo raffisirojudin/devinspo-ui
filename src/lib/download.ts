@@ -14,8 +14,7 @@ export function fileNameFor(base: string, ext: "html" | "jsx"): string {
   return `${slug}-landing.${ext}`;
 }
 
-export function downloadText(fileName: string, content: string, mime: string): void {
-  const blob = new Blob([content], { type: `${mime};charset=utf-8` });
+export function downloadBlob(fileName: string, blob: Blob): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -26,4 +25,8 @@ export function downloadText(fileName: string, content: string, mime: string): v
   link.click();
   document.body.removeChild(link);
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+export function downloadText(fileName: string, content: string, mime: string): void {
+  downloadBlob(fileName, new Blob([content], { type: `${mime};charset=utf-8` }));
 }
