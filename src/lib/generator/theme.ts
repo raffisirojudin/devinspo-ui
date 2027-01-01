@@ -24,6 +24,7 @@ const FONTS = {
   },
   orbitron: { google: "Orbitron:wght@600;700;800;900", stack: "'Orbitron', 'Space Grotesk', sans-serif" },
   nunito: { google: "Nunito:wght@600;700;800;900", stack: "'Nunito', 'Inter', ui-sans-serif, system-ui, sans-serif" },
+  bebas: { google: "Bebas+Neue", stack: "'Bebas Neue', 'Archivo Black', Impact, sans-serif" },
 } satisfies Record<string, FontDef>;
 
 type FontKey = keyof typeof FONTS;
@@ -39,12 +40,17 @@ const STYLE_FONTS: Record<StyleId, { display: FontKey; body: FontKey }> = {
   editorial: { display: "playfair", body: "dm" },
   synthwave: { display: "orbitron", body: "space" },
   clay: { display: "nunito", body: "dm" },
+  terminal: { display: "mono", body: "mono" },
+  riso: { display: "bebas", body: "dm" },
+  memphis: { display: "jakarta", body: "dm" },
+  blueprint: { display: "space", body: "inter" },
+  solarpunk: { display: "fraunces", body: "dm" },
 };
 
 const FONT_MOODS: Record<string, { display: FontKey; body: FontKey }> = {
   modern: { display: "space", body: "inter" },
-  editorial: { display: "fraunces", body: "inter" },
-  mono: { display: "mono", body: "inter" },
+  editorial: { display: "playfair", body: "dm" },
+  mono: { display: "mono", body: "mono" },
   bold: { display: "archivo", body: "space" },
 };
 
@@ -169,6 +175,31 @@ function heroHeading(style: StyleId, scale: 1 | 2 | 3): string {
       "text-5xl sm:text-6xl lg:text-7xl",
       "text-5xl sm:text-6xl lg:text-7xl xl:text-8xl",
     ],
+    terminal: [
+      "text-3xl sm:text-5xl lg:text-6xl",
+      "text-4xl sm:text-6xl lg:text-7xl",
+      "text-4xl sm:text-6xl lg:text-7xl xl:text-8xl",
+    ],
+    riso: [
+      "text-5xl sm:text-7xl lg:text-8xl",
+      "text-6xl sm:text-7xl lg:text-8xl",
+      "text-6xl sm:text-8xl lg:text-9xl",
+    ],
+    memphis: [
+      "text-4xl sm:text-6xl lg:text-7xl",
+      "text-5xl sm:text-6xl lg:text-7xl",
+      "text-5xl sm:text-7xl lg:text-8xl",
+    ],
+    blueprint: [
+      "text-4xl sm:text-5xl lg:text-6xl",
+      "text-5xl sm:text-6xl lg:text-7xl",
+      "text-5xl sm:text-6xl lg:text-7xl xl:text-8xl",
+    ],
+    solarpunk: [
+      "text-5xl sm:text-6xl lg:text-7xl",
+      "text-6xl sm:text-7xl lg:text-8xl",
+      "text-6xl sm:text-7xl lg:text-8xl xl:text-9xl",
+    ],
   };
   const prefixes: Record<StyleId, string> = {
     minimalist: "font-display leading-[1.02] tracking-tight",
@@ -181,6 +212,11 @@ function heroHeading(style: StyleId, scale: 1 | 2 | 3): string {
     editorial: "font-display font-semibold leading-[1.01] tracking-tight",
     synthwave: "font-display font-extrabold uppercase leading-[1.06] tracking-tight",
     clay: "font-display font-black leading-[1.05] tracking-tight",
+    terminal: "font-display font-bold leading-[1.08] tracking-tight",
+    riso: "font-display uppercase leading-[0.9] tracking-tight",
+    memphis: "font-display font-extrabold leading-[1.02] tracking-tight",
+    blueprint: "font-display font-bold leading-[1.08] tracking-tight",
+    solarpunk: "font-display font-semibold leading-[1.02] tracking-tight",
   };
   return `${prefixes[style]} ${sizes[style][scale - 1]}`;
 }
@@ -300,6 +336,35 @@ summary::-webkit-details-marker { display: none; }
 .clay-inset { background: #eef0fb; box-shadow: inset 4px 4px 10px rgba(112, 104, 190, 0.18), inset -4px -4px 10px rgba(255, 255, 255, 0.9); }
 .clay-blob-a { background: ${rgba(primary, 0.32)}; }
 .clay-blob-b { background: ${rgba(accent, 0.3)}; }`,
+    terminal: `${darkGridCss}
+.crt-scan { background-image: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 3px); }
+.crt-vignette { background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, 0.6) 100%); }
+.crt-glow { text-shadow: 0 0 14px ${rgba(primary, 0.7)}; }
+.term-border { border: 1px solid ${rgba(primary, 0.45)}; box-shadow: inset 0 0 24px ${rgba(primary, 0.06)}, 0 0 30px -14px ${glow}; }
+.blink { animation: blink 1.2s steps(2, start) infinite; }
+@keyframes blink { to { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .blink { animation: none !important; } }`,
+    riso: `${gridCss}
+.riso-shadow { box-shadow: 5px 5px 0 ${rgba(primary, 0.88)}; }
+.riso-shadow-accent { box-shadow: 5px 5px 0 ${rgba(accent, 0.92)}; }
+.riso-shadow-sm { box-shadow: 3px 3px 0 ${rgba(primary, 0.88)}; }
+.riso-ink { text-shadow: 3px 3px 0 ${rgba(primary, 0.32)}; }
+.riso-halftone { background-image: radial-gradient(${rgba(primary, 0.32)} 1.2px, transparent 1.3px); background-size: 8px 8px; }
+.riso-halftone-accent { background-image: radial-gradient(${rgba(accent, 0.36)} 1.2px, transparent 1.3px); background-size: 10px 10px; }`,
+    memphis: `.memphis-shadow { box-shadow: 6px 6px 0 #111; }
+.memphis-shadow-sm { box-shadow: 3px 3px 0 #111; }
+.memphis-dots { background-image: radial-gradient(#111 1.4px, transparent 1.5px); background-size: 16px 16px; }
+.memphis-confetti { background-image: linear-gradient(45deg, transparent 46%, ${rgba(primary, 0.5)} 46% 54%, transparent 54%), linear-gradient(-45deg, transparent 46%, ${rgba(accent, 0.55)} 46% 54%, transparent 54%); background-size: 30px 30px; }
+.memphis-ring { border-radius: 999px; }`,
+    blueprint: `.bp-grid { background-image: linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.08) 1px, transparent 1px); background-size: 24px 24px; }
+.bp-grid-major { background-image: linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px); background-size: 120px 120px; }
+.bp-frame { border: 1px dashed rgba(186, 224, 255, 0.45); box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.03); }`,
+    solarpunk: `.sol-mark { border-radius: 60% 40% 55% 45% / 55% 50% 50% 45%; }
+.sol-card { border-radius: 1.75rem 3.5rem 1.75rem 3.5rem; }
+.sol-panel { border-radius: 1.25rem 2.25rem 1.25rem 2.25rem; }
+.sol-shadow { box-shadow: 0 24px 50px -30px rgba(46, 88, 44, 0.45); }
+.sol-leaf { background: radial-gradient(circle, ${rgba(primary, 0.38)} 0%, transparent 68%); }
+.sol-sun { background: radial-gradient(circle, ${rgba(accent, 0.45)} 0%, transparent 68%); }`,
   };
 
   const radius = radiusCss(spec.radius);
@@ -355,7 +420,7 @@ summary::-webkit-details-marker { display: none; }
 
   const base: Omit<Theme, StyleTokens> = {
     style: spec.style,
-    dark: ["glassmorphism", "modern-dark", "synthwave"].includes(spec.style),
+    dark: ["glassmorphism", "modern-dark", "synthwave", "terminal", "blueprint"].includes(spec.style),
     primary,
     accent,
     shades,
@@ -890,6 +955,270 @@ summary::-webkit-details-marker { display: none; }
             { class: "pointer-events-none fixed inset-0 z-0 overflow-hidden" },
             h("div", { class: "clay-blob-a absolute -left-32 top-10 h-80 w-80 rounded-full opacity-70 blur-[80px]" }),
             h("div", { class: "clay-blob-b absolute -right-24 top-1/3 h-96 w-96 rounded-full opacity-60 blur-[90px]" }),
+          ),
+        ],
+      };
+      break;
+
+    case "terminal":
+      partial = {
+        page: "relative overflow-x-hidden bg-[#050806] text-[#d8f5df] antialiased font-body",
+        section: "py-20 sm:py-24",
+        sectionLayer: "relative z-10",
+        nav: "sticky top-0 z-50 border-b border-brand-500/30 bg-[#050806]/95 backdrop-blur-sm",
+        navInner: "mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8",
+        navLink: "font-mono text-xs uppercase tracking-wider text-[#d8f5df]/65 transition hover:text-brand-300",
+        logoMark: "term-border flex h-8 w-8 items-center justify-center rounded-none bg-brand-500/15 font-mono text-xs font-bold text-brand-300",
+        logoText: "font-display text-base font-bold uppercase tracking-[0.16em] text-brand-300 crt-glow",
+        eyebrow: "inline-flex items-center gap-2 border border-brand-500/40 bg-brand-500/10 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-brand-300",
+        h2: "crt-glow font-display text-2xl font-bold uppercase leading-tight tracking-tight text-[#e6ffe9] sm:text-4xl",
+        h3: "font-display text-lg font-bold text-[#e6ffe9]",
+        lead: "text-base leading-relaxed text-[#b7dcc0]/80 sm:text-lg",
+        sub: "text-sm leading-relaxed text-[#b7dcc0]/70",
+        muted: "text-[#9cc4a6]/70",
+        card: "term-border rounded-none bg-[#08100b] p-6",
+        cardHover: "transition duration-200 hover:border-brand-400 hover:bg-[#0d1a12]",
+        tile: "term-border rounded-none bg-[#08100b] overflow-hidden",
+        panel: "term-border rounded-none bg-[#08100b] p-4",
+        btnPrimary:
+          "inline-flex items-center justify-center gap-2 rounded-none border border-brand-400 bg-brand-500/20 px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-brand-200 transition hover:bg-brand-500/35",
+        btnSecondary:
+          "inline-flex items-center justify-center gap-2 rounded-none border border-brand-500/40 bg-transparent px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#b7dcc0] transition hover:border-brand-400 hover:text-brand-200",
+        chip: "inline-flex items-center gap-2 rounded-none border border-brand-500/30 bg-brand-500/5 px-3 py-2 font-mono text-xs text-brand-200",
+        iconWrap: "term-border flex h-11 w-11 items-center justify-center rounded-none bg-brand-500/10 text-brand-300",
+        sectionAlt: "border-y border-brand-500/20 bg-brand-500/5",
+        softBorder: "border-brand-500/25",
+        hoverBg: "hover:bg-brand-500/10",
+        highlight: "text-brand-300 crt-glow",
+        badge: `inline-flex items-center gap-1 rounded-none bg-brand-500 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider ${onBrand}`,
+        statValue: "crt-glow font-display text-4xl font-bold tracking-tight text-brand-200 sm:text-5xl",
+        faqItem: "border-b border-brand-500/25",
+        footer: "border-t border-brand-500/25 bg-[#040705]",
+        footerLink: "font-mono text-xs text-[#9cc4a6]/70 transition hover:text-brand-300",
+        input:
+          "w-full rounded-none border border-brand-500/40 bg-[#08100b] px-4 py-3 font-mono text-sm text-brand-100 placeholder-[#6f9a7b] outline-none transition focus:border-brand-300 focus:ring-1 focus:ring-brand-400",
+        avatar: "flex h-11 w-11 items-center justify-center rounded-none border border-brand-500/40 bg-brand-500/10 font-mono text-sm font-bold text-brand-300",
+        tag: "inline-flex items-center rounded-none border border-brand-500/35 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-brand-300",
+        bgSoft: "bg-brand-500/10",
+        star: "text-brand-300",
+        check: "text-brand-300",
+        rule: "bg-brand-500/25",
+        label: "font-mono text-[11px] uppercase tracking-[0.2em] text-brand-300/80",
+        num: "font-display text-3xl font-bold leading-none text-brand-500/30",
+        backdrop: [
+          h("div", { class: "crt-scan pointer-events-none fixed inset-0 z-0 opacity-40" }),
+          h("div", { class: "crt-vignette pointer-events-none fixed inset-0 z-0" }),
+        ],
+      };
+      break;
+
+    case "riso":
+      partial = {
+        page: "bg-[#f3ede0] text-[#1b1917] antialiased font-body overflow-x-hidden",
+        section: "py-20 sm:py-24",
+        sectionLayer: "",
+        nav: "sticky top-0 z-50 border-b-2 border-[#1b1917] bg-[#f3ede0]/95 backdrop-blur-sm",
+        navInner: "mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8",
+        navLink: "font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#1b1917]/75 transition hover:text-brand-700",
+        logoMark: "riso-shadow flex h-9 w-9 items-center justify-center rounded-none border-2 border-[#1b1917] bg-accent font-display text-lg leading-none text-[#1b1917]",
+        logoText: "riso-ink font-display text-2xl uppercase tracking-wide text-[#1b1917]",
+        eyebrow: `inline-flex items-center gap-2 rounded-none border-2 border-[#1b1917] bg-brand-500 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] ${onBrand}`,
+        h2: "riso-ink font-display text-5xl uppercase leading-[0.92] tracking-tight text-[#1b1917] sm:text-6xl",
+        h3: "font-display text-2xl uppercase leading-none tracking-wide text-[#1b1917]",
+        lead: "text-base leading-relaxed text-[#3a3530] sm:text-lg",
+        sub: "text-base leading-relaxed text-[#4a443d]",
+        muted: "text-[#5d554c]",
+        card: "riso-shadow rounded-none border-2 border-[#1b1917] bg-[#fbf7ee] p-7",
+        cardHover: "transition duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5",
+        tile: "riso-shadow rounded-none border-2 border-[#1b1917] bg-[#fbf7ee] overflow-hidden",
+        panel: "riso-shadow rounded-none border-2 border-[#1b1917] bg-[#fbf7ee] p-4",
+        btnPrimary: `inline-flex items-center justify-center gap-2 rounded-none border-2 border-[#1b1917] bg-brand-500 px-6 py-3 text-xs font-bold uppercase tracking-[0.12em] shadow-[4px_4px_0_#1b1917] transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 ${onBrand}`,
+        btnSecondary:
+          "inline-flex items-center justify-center gap-2 rounded-none border-2 border-[#1b1917] bg-accent px-6 py-3 text-xs font-bold uppercase tracking-[0.12em] text-[#1b1917] shadow-[4px_4px_0_#1b1917] transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5",
+        chip: "inline-flex items-center gap-2 rounded-none border-2 border-[#1b1917] bg-[#fbf7ee] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[#1b1917]",
+        iconWrap: "flex h-11 w-11 items-center justify-center border-2 border-[#1b1917] bg-accent text-[#1b1917] shadow-[3px_3px_0_#1b1917]",
+        sectionAlt: "riso-halftone-accent border-y-2 border-[#1b1917] bg-[#ebe2d1]",
+        softBorder: "border-[#1b1917]",
+        hoverBg: "hover:bg-[#ebe2d1]",
+        highlight: "bg-accent px-1.5 text-[#1b1917] box-decoration-clone",
+        badge: `inline-flex items-center gap-1 rounded-none border-2 border-[#1b1917] bg-brand-500 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider ${onBrand}`,
+        statValue: "riso-ink font-display text-6xl leading-none tracking-tight text-[#1b1917]",
+        faqItem: "border-b-2 border-[#1b1917]",
+        footer: "border-t-2 border-[#1b1917] bg-[#ebe2d1]",
+        footerLink: "text-sm font-medium text-[#3a3530] transition hover:text-brand-700 hover:underline",
+        input:
+          "w-full rounded-none border-2 border-[#1b1917] bg-[#fbf7ee] px-4 py-3 text-sm text-[#1b1917] placeholder-[#8a7f73] outline-none transition focus:bg-white",
+        avatar: "flex h-11 w-11 items-center justify-center border-2 border-[#1b1917] bg-accent font-display text-lg text-[#1b1917]",
+        tag: "inline-flex items-center rounded-none border-2 border-[#1b1917] bg-[#f3ede0] px-2.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[#1b1917]",
+        bgSoft: "bg-[#ebe2d1]",
+        star: "text-brand-700",
+        check: "text-brand-700",
+        rule: "bg-[#1b1917]",
+        label: "font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#1b1917]/70",
+        num: "font-display text-5xl leading-none text-brand-500/40",
+        backdrop: [h("div", { class: "riso-halftone pointer-events-none fixed inset-0 z-0 opacity-50" })],
+      };
+      break;
+
+    case "memphis":
+      partial = {
+        page: "bg-[#fff7e6] text-[#141414] antialiased font-body overflow-x-hidden",
+        section: "py-20 sm:py-24",
+        sectionLayer: "",
+        nav: "sticky top-0 z-50 border-b-[3px] border-[#111] bg-[#fff7e6]/95 backdrop-blur-sm",
+        navInner: "mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8",
+        navLink: "text-sm font-bold text-[#141414]/75 transition hover:text-brand-700",
+        logoMark: "memphis-shadow-sm flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-[#111] bg-accent font-display text-sm font-extrabold text-[#141414]",
+        logoText: "font-display text-xl font-extrabold tracking-tight text-[#141414]",
+        eyebrow: "memphis-shadow-sm inline-flex items-center gap-2 rounded-full border-[3px] border-[#111] bg-brand-300 px-4 py-1.5 text-xs font-extrabold uppercase tracking-wider text-[#141414]",
+        h2: "font-display text-3xl font-extrabold leading-tight tracking-tight text-[#141414] sm:text-4xl lg:text-5xl",
+        h3: "font-display text-xl font-extrabold leading-snug text-[#141414]",
+        lead: "text-base leading-relaxed text-[#3b3b3b] sm:text-lg",
+        sub: "text-base leading-relaxed text-[#4a4a4a]",
+        muted: "text-[#5c5c5c]",
+        card: "memphis-shadow rounded-2xl border-[3px] border-[#111] bg-white p-7",
+        cardHover: "transition duration-200 hover:-translate-x-1 hover:-translate-y-1 hover:rotate-[-0.6deg]",
+        tile: "memphis-shadow rounded-2xl border-[3px] border-[#111] bg-white overflow-hidden",
+        panel: "memphis-shadow rounded-2xl border-[3px] border-[#111] bg-white p-4",
+        btnPrimary: `memphis-shadow-sm inline-flex items-center justify-center gap-2 rounded-full border-[3px] border-[#111] bg-brand-500 px-6 py-3 text-sm font-extrabold transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 ${onBrand}`,
+        btnSecondary:
+          "memphis-shadow-sm inline-flex items-center justify-center gap-2 rounded-full border-[3px] border-[#111] bg-accent px-6 py-3 text-sm font-extrabold text-[#111] transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5",
+        chip: "inline-flex items-center gap-2 rounded-full border-2 border-[#111] bg-white px-4 py-2 text-sm font-bold text-[#141414]",
+        iconWrap: "memphis-shadow-sm flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-[#111] bg-brand-200 text-[#141414]",
+        sectionAlt: "memphis-dots border-y-[3px] border-[#111] bg-brand-50",
+        softBorder: "border-[#111]",
+        hoverBg: "hover:bg-brand-50",
+        highlight: "bg-brand-300 px-1.5 text-[#141414] box-decoration-clone",
+        badge: "inline-flex items-center gap-1 rounded-full border-2 border-[#111] bg-accent px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#111]",
+        statValue: "font-display text-5xl font-extrabold tracking-tight text-[#141414] sm:text-6xl",
+        faqItem: "border-b-[3px] border-[#111]",
+        footer: "border-t-[3px] border-[#111] bg-white",
+        footerLink: "text-sm font-semibold text-[#3b3b3b] transition hover:text-brand-700",
+        input:
+          "w-full rounded-full border-[3px] border-[#111] bg-white px-5 py-3 text-sm font-medium text-[#141414] placeholder-[#8a8a8a] outline-none transition focus:bg-brand-50",
+        avatar: "flex h-11 w-11 items-center justify-center rounded-full border-[3px] border-[#111] bg-brand-200 text-sm font-extrabold text-[#141414]",
+        tag: "inline-flex items-center rounded-full border-2 border-[#111] bg-white px-3 py-1 text-xs font-bold text-[#141414]",
+        bgSoft: "bg-brand-50",
+        star: "text-amber-500",
+        check: "text-brand-700",
+        rule: "bg-[#111]",
+        label: "text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#141414]/70",
+        num: "font-display text-4xl font-extrabold leading-none text-brand-400",
+        backdrop: [
+          h(
+            "div",
+            { class: "pointer-events-none fixed inset-0 z-0 overflow-hidden" },
+            h("div", { class: "memphis-confetti absolute inset-0 opacity-50" }),
+            h("div", { class: "absolute -right-20 top-24 h-64 w-64 rounded-full border-[10px] border-brand-300 opacity-60" }),
+            h("div", { class: "absolute -left-16 bottom-32 h-48 w-48 rotate-12 rounded-[2rem] border-[10px] border-accent opacity-50" }),
+          ),
+        ],
+      };
+      break;
+
+    case "blueprint":
+      partial = {
+        page: "relative overflow-x-hidden bg-[#0a2f5c] text-[#eaf4ff] antialiased font-body",
+        section: "py-20 sm:py-24",
+        sectionLayer: "relative z-10",
+        nav: "sticky top-0 z-50 border-b border-dashed border-sky-200/35 bg-[#0a2f5c]/90 backdrop-blur-md",
+        navInner: "mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8",
+        navLink: "font-mono text-xs uppercase tracking-[0.12em] text-sky-100/70 transition hover:text-white",
+        logoMark: "flex h-8 w-8 items-center justify-center rounded-none border border-dashed border-sky-200/70 bg-sky-300/10 font-mono text-xs font-bold text-sky-100",
+        logoText: "font-mono text-sm font-bold uppercase tracking-[0.18em] text-white",
+        eyebrow: "inline-flex items-center gap-2 border border-sky-200/40 bg-sky-300/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-sky-100",
+        h2: "font-display text-3xl font-bold leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl",
+        h3: "font-display text-lg font-semibold leading-snug text-white",
+        lead: "text-base leading-relaxed text-sky-100/80 sm:text-lg",
+        sub: "text-base leading-relaxed text-sky-100/65",
+        muted: "text-sky-100/60",
+        card: "bp-frame rounded-none bg-[#0d3766]/70 p-7 backdrop-blur-sm",
+        cardHover: "transition duration-200 hover:border-sky-200/80 hover:bg-[#114277]/80",
+        tile: "bp-frame rounded-none bg-[#0d3766]/70 overflow-hidden",
+        panel: "bp-frame rounded-none bg-[#0c3561] p-4",
+        btnPrimary:
+          "inline-flex items-center justify-center gap-2 rounded-none border border-sky-200/80 bg-sky-100 px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#0a2f5c] transition hover:bg-white",
+        btnSecondary:
+          "inline-flex items-center justify-center gap-2 rounded-none border border-dashed border-sky-200/60 bg-transparent px-6 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-sky-100 transition hover:bg-sky-200/10",
+        chip: "inline-flex items-center gap-2 rounded-none border border-dashed border-sky-200/45 bg-sky-200/5 px-4 py-2 font-mono text-xs text-sky-100",
+        iconWrap: "flex h-11 w-11 items-center justify-center rounded-none border border-sky-200/45 bg-sky-200/10 text-sky-100",
+        sectionAlt: "border-y border-dashed border-sky-200/30 bg-[#082748]/80",
+        softBorder: "border-sky-200/30",
+        hoverBg: "hover:bg-sky-200/10",
+        highlight: "border-b-2 border-dashed border-sky-200/80 text-white",
+        badge: "inline-flex items-center gap-1 rounded-none border border-sky-200/60 bg-sky-100 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[#0a2f5c]",
+        statValue: "font-display text-4xl font-bold tracking-tight text-white sm:text-5xl",
+        faqItem: "border-b border-dashed border-sky-200/35",
+        footer: "border-t border-dashed border-sky-200/35 bg-[#07203d]",
+        footerLink: "font-mono text-xs text-sky-100/60 transition hover:text-white",
+        input:
+          "w-full rounded-none border border-dashed border-sky-200/50 bg-[#082748] px-4 py-3 font-mono text-sm text-white placeholder-sky-100/40 outline-none transition focus:border-sky-100",
+        avatar: "flex h-11 w-11 items-center justify-center rounded-none border border-sky-200/50 bg-sky-200/10 font-mono text-sm font-bold text-sky-100",
+        tag: "inline-flex items-center rounded-none border border-dashed border-sky-200/45 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-sky-100",
+        bgSoft: "bg-sky-200/10",
+        star: "text-amber-300",
+        check: "text-sky-200",
+        rule: "bg-sky-200/30",
+        label: "font-mono text-[10px] uppercase tracking-[0.22em] text-sky-100/70",
+        num: "font-mono text-4xl font-bold leading-none text-sky-200/25",
+        backdrop: [
+          h("div", { class: "bp-grid pointer-events-none fixed inset-0 z-0" }),
+          h("div", { class: "bp-grid-major pointer-events-none fixed inset-0 z-0" }),
+        ],
+      };
+      break;
+
+    case "solarpunk":
+      partial = {
+        page: "relative overflow-x-hidden bg-[#f5f6e9] text-[#1e2d1b] antialiased font-body",
+        section: "py-20 sm:py-28",
+        sectionLayer: "relative z-10",
+        nav: "sticky top-0 z-50 border-b border-[#2f4a2b]/15 bg-[#f5f6e9]/90 backdrop-blur-md",
+        navInner: "mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8",
+        navLink: "text-sm font-medium text-[#3c5238] transition hover:text-[#1e2d1b]",
+        logoMark: "sol-mark flex h-9 w-9 items-center justify-center bg-brand-600 text-xs font-bold text-white",
+        logoText: "font-display text-xl font-bold tracking-tight text-[#1e2d1b]",
+        eyebrow: "inline-flex items-center gap-2 rounded-full bg-brand-100 px-4 py-1.5 text-xs font-semibold tracking-wide text-brand-800",
+        h2: "font-display text-4xl font-semibold leading-[1.06] tracking-tight text-[#1e2d1b] sm:text-5xl",
+        h3: "font-display text-2xl font-semibold leading-tight text-[#1e2d1b]",
+        lead: "text-base leading-relaxed text-[#3c5238] sm:text-lg",
+        sub: "text-base leading-relaxed text-[#4b6046]",
+        muted: "text-[#5a6d55]",
+        card: "sol-card sol-shadow border border-[#2f4a2b]/15 bg-[#fbfcf2] p-7",
+        cardHover: "transition duration-300 hover:-translate-y-1 hover:bg-white",
+        tile: "sol-card sol-shadow border border-[#2f4a2b]/15 bg-[#fbfcf2] overflow-hidden",
+        panel: "sol-panel sol-shadow border border-[#2f4a2b]/15 bg-[#fbfcf2] p-4",
+        btnPrimary: `inline-flex items-center justify-center gap-2 rounded-full bg-brand-600 px-6 py-3 text-sm font-semibold transition hover:bg-brand-700 ${onBrand}`,
+        btnSecondary:
+          "inline-flex items-center justify-center gap-2 rounded-full border border-[#2f4a2b]/25 bg-[#fbfcf2]/70 px-6 py-3 text-sm font-semibold text-[#1e2d1b] transition hover:border-brand-600 hover:bg-white",
+        chip: "inline-flex items-center gap-2 rounded-full border border-[#2f4a2b]/15 bg-[#fbfcf2] px-4 py-2 text-sm text-[#3c5238]",
+        iconWrap: "sol-mark flex h-11 w-11 items-center justify-center bg-brand-100 text-brand-700",
+        sectionAlt: "border-y border-[#2f4a2b]/10 bg-[#edf2dd]",
+        softBorder: "border-[#2f4a2b]/15",
+        hoverBg: "hover:bg-[#edf2dd]",
+        highlight: "italic text-brand-700",
+        badge: `inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 text-[11px] font-bold uppercase tracking-wider ${onAccent}`,
+        statValue: "font-display text-5xl font-semibold leading-none tracking-tight text-[#1e2d1b]",
+        faqItem: "border-b border-[#2f4a2b]/15",
+        footer: "border-t border-[#2f4a2b]/15 bg-[#edf2dd]",
+        footerLink: "text-sm text-[#4b6046] transition hover:text-[#1e2d1b]",
+        input:
+          "w-full rounded-full border border-[#2f4a2b]/25 bg-[#fbfcf2] px-5 py-3 text-sm text-[#1e2d1b] placeholder-[#8b9a85] outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100",
+        avatar: "sol-mark flex h-11 w-11 items-center justify-center bg-brand-100 text-sm font-semibold text-brand-800",
+        tag: "inline-flex items-center rounded-full bg-[#edf2dd] px-3 py-1 text-xs font-medium text-[#4b6046]",
+        bgSoft: "bg-[#edf2dd]",
+        star: "text-amber-500",
+        check: "text-brand-600",
+        rule: "bg-[#2f4a2b]/15",
+        label: "text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5a6d55]",
+        num: "font-display text-4xl leading-none text-brand-300",
+        backdrop: [
+          h(
+            "div",
+            { class: "pointer-events-none fixed inset-0 z-0 overflow-hidden" },
+            h("div", { class: "sol-leaf absolute -left-32 -top-32 h-[34rem] w-[34rem] rounded-full blur-[100px]" }),
+            h("div", { class: "sol-sun absolute -right-24 top-1/3 h-[30rem] w-[30rem] rounded-full blur-[110px]" }),
+            h("div", { class: "sol-leaf absolute bottom-0 left-1/3 h-[26rem] w-[26rem] rounded-full opacity-70 blur-[110px]" }),
           ),
         ],
       };

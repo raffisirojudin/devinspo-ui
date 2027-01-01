@@ -10,7 +10,12 @@ export type StyleId =
   | "aurora"
   | "editorial"
   | "synthwave"
-  | "clay";
+  | "clay"
+  | "terminal"
+  | "riso"
+  | "memphis"
+  | "blueprint"
+  | "solarpunk";
 
 export type CategoryId = "saas" | "portfolio" | "ecommerce" | "agency" | "event";
 

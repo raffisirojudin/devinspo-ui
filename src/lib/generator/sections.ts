@@ -68,7 +68,17 @@ type Align = "left" | "center";
 /** Styles built around an editorial grid use left-aligned section heads. */
 function headAlign(ctx: RenderCtx): Align {
   if (ctx.spec.category === "event") return "center";
-  return ["minimalist", "brutalism", "modern-dark", "retro", "editorial", "synthwave"].includes(ctx.theme.style)
+  return [
+    "minimalist",
+    "brutalism",
+    "modern-dark",
+    "retro",
+    "editorial",
+    "synthwave",
+    "terminal",
+    "riso",
+    "blueprint",
+  ].includes(ctx.theme.style)
     ? "left"
     : "center";
 }
@@ -613,7 +623,15 @@ function Features(ctx: RenderCtx, index: number): VNode {
     case "brutalism":
       return FeaturesNumbered(ctx, index);
     case "editorial":
+    case "blueprint":
       return FeaturesEditorial(ctx, index);
+    case "riso":
+      return FeaturesBento(ctx, index);
+    case "terminal":
+      return FeaturesNumbered(ctx, index);
+    case "solarpunk":
+      return FeaturesCards(ctx, index);
+    case "memphis":
     case "clay": {
       const variant = ctx.variant(3, "features");
       if (variant === 1) return FeaturesNumbered(ctx, index);
@@ -701,7 +719,7 @@ function ProcessCards(ctx: RenderCtx, index: number): VNode {
 }
 
 function Process(ctx: RenderCtx, index: number): VNode {
-  const editorialStyles = ["minimalist", "modern-dark", "glassmorphism", "editorial", "synthwave"];
+  const editorialStyles = ["minimalist", "modern-dark", "glassmorphism", "editorial", "synthwave", "terminal", "blueprint"];
   const preferList = editorialStyles.includes(ctx.theme.style) ? ctx.variant(4, "process") !== 0 : ctx.variant(4, "process") === 0;
   return preferList ? ProcessStepsList(ctx, index) : ProcessCards(ctx, index);
 }
@@ -788,6 +806,46 @@ function Stats(ctx: RenderCtx, index: number): VNode {
         h("dt", { class: cx("mt-2 text-sm font-semibold", t.muted) }, s.label),
       );
     }
+    if (style === "terminal") {
+      return h(
+        "div",
+        { class: "term-border rounded-none bg-[#08100b] p-5 text-left" },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: cx("mt-2 font-mono text-[11px] uppercase tracking-wider", t.muted) }, s.label),
+      );
+    }
+    if (style === "riso") {
+      return h(
+        "div",
+        { class: "riso-shadow rounded-none border-2 border-[#1b1917] bg-[#fbf7ee] p-5 text-left" },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: cx("mt-2 font-mono text-[11px] font-bold uppercase tracking-wider", t.muted) }, s.label),
+      );
+    }
+    if (style === "memphis") {
+      return h(
+        "div",
+        { class: "memphis-shadow rounded-2xl border-[3px] border-[#111] bg-white p-5 text-center" },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: cx("mt-2 text-sm font-bold", t.muted) }, s.label),
+      );
+    }
+    if (style === "blueprint") {
+      return h(
+        "div",
+        { class: "bp-frame rounded-none bg-[#0d3766]/70 p-5 text-left" },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: cx("mt-2 font-mono text-[10px] uppercase tracking-wider", t.muted) }, s.label),
+      );
+    }
+    if (style === "solarpunk") {
+      return h(
+        "div",
+        { class: "sol-card sol-shadow border border-[#2f4a2b]/15 bg-[#fbfcf2] p-5 text-center" },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: cx("mt-2 text-sm", t.muted) }, s.label),
+      );
+    }
     // minimalist & fallback: oversized editorial numbers
     return h(
       "div",
@@ -802,7 +860,14 @@ function Stats(ctx: RenderCtx, index: number): VNode {
       ? "mt-12 grid grid-cols-2 gap-4 lg:grid-cols-4"
       : style === "brutalism" || style === "retro"
         ? "mt-12 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4"
-        : style === "aurora" || style === "synthwave" || style === "clay"
+        : style === "aurora" ||
+            style === "synthwave" ||
+            style === "clay" ||
+            style === "terminal" ||
+            style === "riso" ||
+            style === "memphis" ||
+            style === "blueprint" ||
+            style === "solarpunk"
           ? "mt-12 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4"
           : style === "minimalist"
             ? "mt-12 grid grid-cols-2 gap-x-8 gap-y-10 border-t border-zinc-900/10 pt-10 lg:grid-cols-4"
@@ -1153,7 +1218,7 @@ function Team(ctx: RenderCtx, index: number): VNode {
   const { content } = ctx;
   const variant = ctx.variant(3, "team");
   const body =
-    t.style === "minimalist" || t.style === "editorial" || (t.style === "brutalism" && variant === 0)
+    t.style === "minimalist" || t.style === "editorial" || t.style === "terminal" || (t.style === "brutalism" && variant === 0)
       ? TeamList(ctx)
       : TeamGrid(ctx, variant === 2 ? 1 : 0);
   return h(
@@ -1187,6 +1252,16 @@ function popularCardClass(t: Theme): string {
       return "neon-border relative rounded-xl bg-brand-500/10 p-7";
     case "clay":
       return "clay relative rounded-[2rem] p-7 ring-2 ring-brand-300";
+    case "terminal":
+      return "term-border relative rounded-none bg-[#08100b] p-6";
+    case "riso":
+      return "riso-shadow-accent relative rounded-none border-2 border-[#1b1917] bg-[#fbf7ee] p-7";
+    case "memphis":
+      return "memphis-shadow relative rounded-2xl border-[3px] border-[#111] bg-brand-50 p-7";
+    case "blueprint":
+      return "bp-frame relative rounded-none bg-[#114277]/80 p-7";
+    case "solarpunk":
+      return "sol-card sol-shadow relative border-2 border-brand-500 bg-[#fbfcf2] p-7";
     case "minimalist":
     default:
       return "relative rounded-2xl border-2 border-brand-500 bg-white p-7 shadow-[0_24px_60px_-30px_rgba(24,24,27,0.3)]";
@@ -1336,7 +1411,7 @@ function Pricing(ctx: RenderCtx, index: number): VNode {
 function TestimonialsMarquee(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
   const { content } = ctx;
-  const serif = t.style === "retro" || t.style === "editorial";
+  const serif = t.style === "retro" || t.style === "editorial" || t.style === "solarpunk";
 
   const card = (tm: (typeof content.testimonials)[number], hidden: boolean) =>
     h(
@@ -1391,13 +1466,19 @@ function Testimonials(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
   const { content } = ctx;
 
-  if (t.style !== "minimalist" && t.style !== "brutalism" && t.style !== "retro" && t.style !== "editorial") {
+  if (
+    t.style !== "minimalist" &&
+    t.style !== "brutalism" &&
+    t.style !== "retro" &&
+    t.style !== "editorial" &&
+    t.style !== "riso"
+  ) {
     const roll = ctx.variant(4, "testimonials");
     if (roll === 1) return TestimonialsMarquee(ctx, index);
   }
 
   // Editorial quote wall: one pull-quote next to two compact notes.
-  if (t.style === "minimalist" || t.style === "editorial") {
+  if (t.style === "minimalist" || t.style === "editorial" || t.style === "riso") {
     const [first, ...rest] = content.testimonials;
     return h(
       "section",
@@ -1458,9 +1539,9 @@ function Testimonials(ctx: RenderCtx, index: number): VNode {
     );
   }
 
-  const serif = t.style === "retro";
+  const serif = t.style === "retro" || t.style === "solarpunk";
 
-  if (["corporate", "modern-dark", "glassmorphism", "synthwave"].includes(t.style) && ctx.variant(4, "testimonials") === 0) {
+  if (["corporate", "modern-dark", "glassmorphism", "synthwave", "blueprint"].includes(t.style) && ctx.variant(4, "testimonials") === 0) {
     const [first, ...rest] = content.testimonials;
     const ink = t.dark ? "text-white" : "text-zinc-900";
     const softInk = t.dark ? "text-white/80" : "text-zinc-700";
@@ -1756,6 +1837,61 @@ function ctaStyle(t: Theme): CtaStyle {
         sub: "text-base leading-relaxed text-[#565080] sm:text-lg",
         note: "text-[#6a648f]",
       };
+    case "terminal":
+      return {
+        panel: "term-border relative overflow-hidden rounded-none bg-[#08100b] px-6 py-16 text-center sm:px-16 sm:py-20",
+        deco: h(
+          "div",
+          { class: "pointer-events-none absolute inset-0" },
+          h("div", { class: "crt-scan absolute inset-0 opacity-40" }),
+          h("div", { class: "crt-vignette absolute inset-0" }),
+        ),
+        heading: "crt-glow font-display text-3xl font-bold uppercase leading-tight tracking-tight text-[#e6ffe9] sm:text-5xl",
+        highlight: t.highlight,
+        sub: "text-base leading-relaxed text-[#b7dcc0]/75 sm:text-lg",
+        note: "font-mono text-xs text-[#9cc4a6]/70",
+      };
+    case "riso":
+      return {
+        panel: "riso-shadow relative overflow-hidden rounded-none border-2 border-[#1b1917] bg-[#fbf7ee] px-6 py-16 text-center sm:px-16 sm:py-20",
+        deco: h("div", { class: "riso-halftone-accent pointer-events-none absolute inset-0 opacity-40" }),
+        heading: "riso-ink font-display text-5xl uppercase leading-[0.9] tracking-tight text-[#1b1917] sm:text-7xl",
+        highlight: "bg-accent px-2 text-[#1b1917] box-decoration-clone",
+        sub: "text-base leading-relaxed text-[#3a3530] sm:text-lg",
+        note: "font-mono text-xs font-bold uppercase tracking-wider text-[#5d554c]",
+      };
+    case "memphis":
+      return {
+        panel: "memphis-shadow relative overflow-hidden rounded-[2rem] border-[3px] border-[#111] bg-brand-100 px-6 py-16 text-center sm:px-16 sm:py-20",
+        deco: h("div", { class: "memphis-confetti pointer-events-none absolute inset-0 opacity-40" }),
+        heading: "font-display text-4xl font-extrabold leading-[1.02] tracking-tight text-[#141414] sm:text-6xl",
+        highlight: t.highlight,
+        sub: "text-base leading-relaxed text-[#3b3b3b] sm:text-lg",
+        note: "text-sm font-semibold text-[#5c5c5c]",
+      };
+    case "blueprint":
+      return {
+        panel: "bp-frame relative overflow-hidden rounded-none bg-[#0c3561]/80 px-6 py-16 text-center sm:px-16 sm:py-20",
+        deco: h("div", { class: "bp-grid pointer-events-none absolute inset-0 opacity-60" }),
+        heading: "font-display text-4xl font-bold leading-tight tracking-tight text-white sm:text-5xl",
+        highlight: t.highlight,
+        sub: "text-base leading-relaxed text-sky-100/75 sm:text-lg",
+        note: "font-mono text-xs text-sky-100/55",
+      };
+    case "solarpunk":
+      return {
+        panel: "sol-card sol-shadow relative overflow-hidden border border-[#2f4a2b]/15 bg-[#fbfcf2] px-6 py-16 text-center sm:px-16 sm:py-20",
+        deco: h(
+          "div",
+          { class: "pointer-events-none absolute inset-0" },
+          h("div", { class: "sol-sun absolute -right-16 -top-16 h-64 w-64 rounded-full opacity-70 blur-3xl" }),
+          h("div", { class: "sol-leaf absolute -bottom-20 -left-16 h-64 w-64 rounded-full opacity-60 blur-3xl" }),
+        ),
+        heading: "font-display text-4xl font-semibold leading-[1.04] tracking-tight text-[#1e2d1b] sm:text-6xl",
+        highlight: "italic text-brand-700",
+        sub: "text-base leading-relaxed text-[#3c5238] sm:text-lg",
+        note: "text-sm text-[#5a6d55]",
+      };
     case "retro":
     default:
       return {
@@ -1891,6 +2027,11 @@ function Footer(ctx: RenderCtx, index: number): VNode {
     "editorial",
     "synthwave",
     "clay",
+    "terminal",
+    "riso",
+    "memphis",
+    "blueprint",
+    "solarpunk",
   ].includes(t.style);
 
   return h(
@@ -1940,6 +2081,9 @@ function Footer(ctx: RenderCtx, index: number): VNode {
                 t.style === "editorial" && "font-semibold",
                 t.style === "synthwave" && "uppercase opacity-[0.09]",
                 t.style === "clay" && "font-black",
+                t.style === "terminal" && "uppercase opacity-[0.08]",
+                t.style === "riso" && "uppercase",
+                t.style === "blueprint" && "font-mono uppercase opacity-[0.09]",
               ),
             },
             brand,

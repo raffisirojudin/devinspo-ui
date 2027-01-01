@@ -124,6 +124,85 @@ export function StyleSwatch({ style, primary, accent }: { style: StyleId; primar
           <span className="absolute bottom-2 left-2 h-2 w-3 rounded-full bg-white/85 shadow-[0_2px_4px_rgba(80,70,170,0.25)]" />
         </span>
       );
+    case "terminal":
+      return (
+        <span className={cx(base, "bg-[#050806]")} style={{ border: "1px solid rgba(163,230,53,0.35)" }}>
+          <span
+            className="absolute inset-0 opacity-40"
+            style={{ backgroundImage: "repeating-linear-gradient(0deg, rgba(0,0,0,0.5) 0 1px, transparent 1px 3px)" }}
+          />
+          <span className="absolute left-1.5 top-1.5 font-mono text-[7px] font-bold leading-none text-lime-300">$</span>
+          <span className="absolute left-3 top-[5px] h-[3px] w-3.5 bg-lime-300/90" />
+          <span className="absolute left-1.5 top-[15px] h-[2px] w-4 bg-lime-300/50" />
+          <span className="absolute left-1.5 top-[20px] h-[2px] w-2.5 bg-lime-300/35" />
+          <span className="absolute bottom-1.5 right-1.5 h-2 w-3 bg-lime-300/80" />
+        </span>
+      );
+    case "riso":
+      return (
+        <span className={cx(base, "bg-[#f3ede0]")} style={{ border: "1px solid #1b1917" }}>
+          <span
+            className="absolute right-1 top-1 h-5 w-5 rounded-full"
+            style={{ background: `radial-gradient(${primary} 1px, transparent 1.2px)`, backgroundSize: "4px 4px" }}
+          />
+          <span
+            className="absolute left-1.5 top-1.5 h-4 w-5 bg-pink-500/85"
+            style={{ boxShadow: `2px 2px 0 ${accent}` }}
+          />
+          <span className="absolute bottom-2 left-1.5 h-[3px] w-5 bg-[#1b1917]" />
+          <span className="absolute bottom-1 left-1.5 h-[2px] w-3 bg-[#1b1917]/55" />
+        </span>
+      );
+    case "memphis":
+      return (
+        <span className={cx(base, "bg-[#fff7e6]")} style={{ border: "2px solid #111" }}>
+          <span
+            className="absolute left-1.5 top-1.5 h-3.5 w-3.5 rounded-full border-2 border-black"
+            style={{ background: accent }}
+          />
+          <span
+            className="absolute right-1.5 top-2 h-2.5 w-4 rotate-[-18deg] border-2 border-black"
+            style={{ background: primary }}
+          />
+          <span className="absolute bottom-2 left-2 h-[3px] w-4 rotate-[14deg] bg-black" />
+          <span className="absolute bottom-1.5 right-1 h-2 w-2 rotate-45 bg-black" />
+        </span>
+      );
+    case "blueprint":
+      return (
+        <span
+          className={cx(base, "bg-[#0a2f5c]")}
+          style={{
+            backgroundImage:
+              "linear-gradient(90deg, rgba(255,255,255,0.14) 1px, transparent 1px), linear-gradient(rgba(255,255,255,0.14) 1px, transparent 1px)",
+            backgroundSize: "7px 7px",
+          }}
+        >
+          <span className="absolute inset-x-1.5 bottom-1.5 top-2.5 border border-dashed border-sky-100/80" />
+          <span className="absolute left-2.5 top-3.5 h-[2px] w-3.5 bg-sky-100/85" />
+          <span className="absolute left-2.5 top-[18px] h-[2px] w-2.5 bg-sky-100/50" />
+          <span className="absolute bottom-2 right-2 h-1.5 w-1.5 rounded-full border border-sky-100/80" />
+        </span>
+      );
+    case "solarpunk":
+      return (
+        <span
+          className={cx(base, "bg-[#f5f6e9]")}
+          style={{
+            background: `radial-gradient(circle at 80% 18%, ${accent}88 0%, transparent 48%), radial-gradient(circle at 15% 88%, ${primary}55 0%, transparent 55%), #f5f6e9`,
+          }}
+        >
+          <span
+            className="absolute bottom-1.5 left-2 h-4 w-3 rounded-t-full"
+            style={{ background: primary, borderRadius: "999px 999px 4px 4px" }}
+          />
+          <span
+            className="absolute bottom-2 right-2 h-3 w-3"
+            style={{ background: "#fbfcf2", borderRadius: "60% 40% 55% 45% / 55% 50% 50% 45%", boxShadow: `0 2px 4px rgba(30,45,27,0.25)` }}
+          />
+          <span className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-amber-300" />
+        </span>
+      );
     case "retro":
     default:
       return (

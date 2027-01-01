@@ -80,6 +80,41 @@ export const STYLES: StylePreset[] = [
     recommendedPalette: "sky",
     keywords: ["clay", "claymorphism", "neumorphism", "neumorfik", "kenyal", "bouncy", "timbul", "gelembung", "bubble", "chunky", "lucu", "ceria", "colorful", "warna-warni", "soft ui"],
   },
+  {
+    id: "terminal",
+    name: "Terminal",
+    tagline: "CRT monokrom, prompt konsol",
+    recommendedPalette: "lime",
+    keywords: ["terminal", "crt", "konsol", "console", "cli", "tui", "matrix", "green screen", "layar hijau", "hacker terminal", "komputer lama"],
+  },
+  {
+    id: "riso",
+    name: "Risograph",
+    tagline: "Cetak zine, halftone, punk",
+    recommendedPalette: "rose",
+    keywords: ["riso", "risograph", "zine", "fanzine", "punk", "halftone", "duotone", "kolase", "collage", "xerox", "fotokopi", "poster cetak"],
+  },
+  {
+    id: "memphis",
+    name: "Memphis",
+    tagline: "Geometris 90-an, confetti, ceria",
+    recommendedPalette: "amber",
+    keywords: ["memphis", "confetti", "squiggle", "pop art", "popart", "90an", "90s", "bentuk acak", "kaleidoskop", "geometris penuh warna"],
+  },
+  {
+    id: "blueprint",
+    name: "Blueprint",
+    tagline: "Cetak biru teknis, garis putus-putus",
+    recommendedPalette: "sky",
+    keywords: ["blueprint", "cetak biru", "blue print", "schematic", "skema", "denah", "drafting", "grid biru", "wireframe", "rekayasa", "teknik sipil"],
+  },
+  {
+    id: "solarpunk",
+    name: "Solarpunk",
+    tagline: "Organik, hangat, hijau optimistis",
+    recommendedPalette: "emerald",
+    keywords: ["solarpunk", "organik", "organic", "botani", "botanical", "taman", "garden", "eco", "sustainable", "ramah lingkungan", "futuristik hijau", "alam terbuka"],
+  },
 ];
 
 export interface CategoryPreset {
@@ -259,6 +294,26 @@ export const EXAMPLE_PROMPTS: { label: string; prompt: string }[] = [
     prompt:
       "Landing page toko online perlengkapan anak dengan gaya clay ceria warna-warni, tampilkan produk unggulan, ulasan pembeli, dan FAQ.",
   },
+  {
+    label: "Terminal hacker",
+    prompt:
+      "Landing page tool developer CLI dengan gaya terminal CRT hijau, nuansa konsol retro, fitur, harga, dan FAQ.",
+  },
+  {
+    label: "Zine risograph punk",
+    prompt:
+      "Landing page festival zine musik independen bergaya risograph halftone, kolase punk, jadwal acara, tiket, dan FAQ.",
+  },
+  {
+    label: "Blueprint teknik",
+    prompt:
+      "Landing page studio arsitektur dengan gaya blueprint teknis, grid biru dan garis putus-putus, studi kasus, proses, dan testimoni.",
+  },
+  {
+    label: "Solarpunk hijau",
+    prompt:
+      "Landing page komunitas kota hijau dengan gaya solarpunk organik, warna hijau hangat, program, statistik dampak, dan FAQ.",
+  },
 ];
 
 export const REFINE_SUGGESTIONS = [
@@ -274,6 +329,11 @@ export const REFINE_SUGGESTIONS = [
   "Ganti gaya ke editorial",
   "Ganti gaya ke synthwave",
   "Ganti gaya ke clay",
+  "Ganti gaya ke terminal",
+  "Ganti gaya ke risograph",
+  "Ganti gaya ke memphis",
+  "Ganti gaya ke blueprint",
+  "Ganti gaya ke solarpunk",
 ];
 
 export const QUICK_STYLE_LIST = STYLES;

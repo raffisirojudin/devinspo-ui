@@ -46,6 +46,11 @@ const ALL_STYLES: StyleId[] = [
   "editorial",
   "synthwave",
   "clay",
+  "terminal",
+  "riso",
+  "memphis",
+  "blueprint",
+  "solarpunk",
 ];
 
 export const DESIGN_RECIPES: DesignRecipe[] = [
@@ -53,7 +58,7 @@ export const DESIGN_RECIPES: DesignRecipe[] = [
     id: "editorial-ledger",
     name: "Editorial Ledger",
     description: "Typographic, datar, dan rapi dengan alur baca seperti laporan kurasi.",
-    styles: ["minimalist", "corporate", "modern-dark", "retro", "glassmorphism", "editorial"],
+    styles: ["minimalist", "corporate", "modern-dark", "retro", "glassmorphism", "editorial", "terminal", "blueprint"],
     motif: "none",
     prefs: {
       hero: "reverse",
@@ -72,7 +77,7 @@ export const DESIGN_RECIPES: DesignRecipe[] = [
     id: "product-bento",
     name: "Product Bento",
     description: "Fokus ke produk: panel visual padat, kartu fitur, dan ritme grid.",
-    styles: ["glassmorphism", "modern-dark", "corporate", "aurora", "synthwave", "clay"],
+    styles: ["glassmorphism", "modern-dark", "corporate", "aurora", "synthwave", "clay", "memphis", "solarpunk"],
     motif: "glow",
     prefs: {
       hero: "split",
@@ -91,7 +96,7 @@ export const DESIGN_RECIPES: DesignRecipe[] = [
     id: "bold-poster",
     name: "Bold Poster",
     description: "Komposisi poster: headline besar, blok tebal, dan kontras tinggi.",
-    styles: ["brutalism", "retro", "minimalist"],
+    styles: ["brutalism", "retro", "minimalist", "riso", "memphis", "terminal"],
     motif: "stripes",
     prefs: {
       hero: "stacked",
@@ -110,7 +115,7 @@ export const DESIGN_RECIPES: DesignRecipe[] = [
     id: "calm-grid",
     name: "Calm Grid",
     description: "Simetris dan tenang dengan hero terpusat serta grid yang lapang.",
-    styles: ["corporate", "minimalist", "glassmorphism", "retro", "aurora", "editorial", "clay"],
+    styles: ["corporate", "minimalist", "glassmorphism", "retro", "aurora", "editorial", "clay", "blueprint", "solarpunk"],
     motif: "dots",
     prefs: {
       hero: "centered",
@@ -129,7 +134,7 @@ export const DESIGN_RECIPES: DesignRecipe[] = [
     id: "launch-split",
     name: "Launch Split",
     description: "Hero asimetris untuk peluncuran produk dengan bukti sosial bergerak.",
-    styles: ["corporate", "glassmorphism", "modern-dark", "synthwave"],
+    styles: ["corporate", "glassmorphism", "modern-dark", "synthwave", "terminal", "blueprint"],
     motif: "glow",
     prefs: {
       hero: "reverse",
@@ -148,7 +153,7 @@ export const DESIGN_RECIPES: DesignRecipe[] = [
     id: "story-wall",
     name: "Story Wall",
     description: "Naratif: kutipan besar, daftar bernomor, dan alur horizontal yang jelas.",
-    styles: ["minimalist", "corporate", "modern-dark", "glassmorphism", "aurora", "editorial"],
+    styles: ["minimalist", "corporate", "modern-dark", "glassmorphism", "aurora", "editorial", "solarpunk"],
     motif: "grid",
     prefs: {
       hero: "split",
@@ -167,7 +172,7 @@ export const DESIGN_RECIPES: DesignRecipe[] = [
     id: "signal-band",
     name: "Signal Band",
     description: "Hero terpusat dengan band informasi dan aksen dekoratif berulang.",
-    styles: ["brutalism", "modern-dark", "retro", "synthwave", "clay"],
+    styles: ["brutalism", "modern-dark", "retro", "synthwave", "clay", "riso", "memphis"],
     motif: "dots",
     prefs: {
       hero: "centered",
@@ -186,7 +191,7 @@ export const DESIGN_RECIPES: DesignRecipe[] = [
     id: "type-specimen",
     name: "Type Specimen",
     description: "Tipografi sebagai bintang utama dengan garis, nomor, dan label tegas.",
-    styles: ["brutalism", "retro", "corporate", "editorial", "synthwave"],
+    styles: ["brutalism", "retro", "corporate", "editorial", "synthwave", "riso", "terminal", "blueprint"],
     motif: "grid",
     prefs: {
       hero: "reverse",
@@ -297,10 +302,105 @@ export const DESIGN_RECIPES: DesignRecipe[] = [
       cta: "centered",
     },
   },
+  {
+    id: "debug-console",
+    name: "Debug Console",
+    description: "Alur log vertikal: hero terpusat, proses bernomor, dan panel konsol rapat.",
+    styles: ["terminal", "modern-dark", "blueprint"],
+    motif: "grid",
+    prefs: {
+      hero: "centered",
+      logos: "row",
+      features: "numbered",
+      process: "list",
+      team: "list",
+      showcase: "rows",
+      pricing: "stacked",
+      testimonials: "grid",
+      faq: "accordion",
+      cta: "centered",
+    },
+  },
+  {
+    id: "zine-cut",
+    name: "Zine Cut",
+    description: "Kolase potongan poster: headline besar, fitur editorial, dan ritme baris tegas.",
+    styles: ["riso", "brutalism", "editorial"],
+    motif: "dots",
+    prefs: {
+      hero: "stacked",
+      logos: "marquee",
+      features: "editorial",
+      process: "list",
+      team: "list",
+      showcase: "rows",
+      pricing: "columns",
+      testimonials: "wall",
+      faq: "accordion",
+      cta: "split",
+    },
+  },
+  {
+    id: "confetti-pop",
+    name: "Confetti Pop",
+    description: "Komposisi playful: hero terbelah, kartu angka, dan marquee ceria.",
+    styles: ["memphis", "clay", "retro"],
+    motif: "dots",
+    prefs: {
+      hero: "split",
+      logos: "marquee",
+      features: "numbered",
+      process: "cards",
+      team: "grid-alt",
+      showcase: "grid",
+      pricing: "columns",
+      testimonials: "marquee",
+      faq: "grid",
+      cta: "split",
+    },
+  },
+  {
+    id: "schematic-sheet",
+    name: "Schematic Sheet",
+    description: "Lembar teknis: hero terstack, fitur editorial, dan proses runtut.",
+    styles: ["blueprint", "corporate", "terminal"],
+    motif: "grid",
+    prefs: {
+      hero: "stacked",
+      logos: "row",
+      features: "editorial",
+      process: "list",
+      team: "list",
+      showcase: "rows",
+      pricing: "stacked",
+      testimonials: "grid",
+      faq: "accordion",
+      cta: "centered",
+    },
+  },
+  {
+    id: "garden-loop",
+    name: "Garden Loop",
+    description: "Alur organik hangat: hero asimetris, kartu fitur, dan cerita panjang.",
+    styles: ["solarpunk", "minimalist", "corporate"],
+    motif: "glow",
+    prefs: {
+      hero: "reverse",
+      logos: "row",
+      features: "cards",
+      process: "cards",
+      team: "grid",
+      showcase: "rows",
+      pricing: "stacked",
+      testimonials: "marquee",
+      faq: "grid",
+      cta: "centered",
+    },
+  },
 ];
 
 /** Styles whose process list/card preference is inverted by the renderer. */
-const EDITORIAL_PROCESS_STYLES: StyleId[] = ["minimalist", "modern-dark", "glassmorphism", "editorial", "synthwave"];
+const EDITORIAL_PROCESS_STYLES: StyleId[] = ["minimalist", "modern-dark", "glassmorphism", "editorial", "synthwave", "terminal", "blueprint"];
 
 function hashString(text: string): number {
   let hash = 2166136261;

@@ -11,7 +11,13 @@ function radial(theme: Theme, alpha: number): string {
 /** Soft glow is only used on dark themes; light styles stay crisp. */
 function visualGlow(ctx: RenderCtx, alpha = 0.28): VNode | null {
   const t = ctx.theme;
-  if (t.style === "glassmorphism" || t.style === "modern-dark" || t.style === "synthwave") {
+  if (
+    t.style === "glassmorphism" ||
+    t.style === "modern-dark" ||
+    t.style === "synthwave" ||
+    t.style === "terminal" ||
+    t.style === "blueprint"
+  ) {
     return h("div", { class: cx("pointer-events-none absolute -inset-10 blur-3xl", radial(t, alpha)) });
   }
   return null;
@@ -37,6 +43,16 @@ function frameClass(t: Theme): string {
       return "neon-border relative rounded-xl bg-[#120a2e] p-2.5";
     case "clay":
       return "clay relative rounded-[2rem] p-2.5";
+    case "terminal":
+      return "term-border relative rounded-none bg-[#08100b] p-2.5";
+    case "riso":
+      return "riso-shadow relative rounded-none border-2 border-[#1b1917] bg-[#fbf7ee] p-2.5";
+    case "memphis":
+      return "memphis-shadow relative rounded-2xl border-[3px] border-[#111] bg-white p-2.5";
+    case "blueprint":
+      return "bp-frame relative rounded-none bg-[#0d3766]/70 p-2.5";
+    case "solarpunk":
+      return "sol-card sol-shadow relative border border-[#2f4a2b]/15 bg-[#fbfcf2] p-2.5";
     case "minimalist":
     default:
       return "relative rounded-2xl border border-zinc-900/10 bg-white p-2.5 shadow-[0_30px_80px_-40px_rgba(24,24,27,0.4)]";
@@ -194,13 +210,17 @@ function portfolioVisual(ctx: RenderCtx): VNode {
 
   const frame = cx(
     "relative overflow-hidden",
-    t.style === "brutalism" || t.style === "editorial"
+    t.style === "brutalism" || t.style === "editorial" || t.style === "terminal" || t.style === "riso" || t.style === "blueprint"
       ? "rounded-none"
-      : t.style === "clay"
-        ? "rounded-[2.5rem]"
-        : t.style === "synthwave"
-          ? "rounded-xl"
-          : "rounded-[2rem]",
+      : t.style === "memphis"
+        ? "rounded-2xl"
+        : t.style === "solarpunk"
+          ? "sol-card"
+          : t.style === "clay"
+            ? "rounded-[2.5rem]"
+            : t.style === "synthwave"
+              ? "rounded-xl"
+              : "rounded-[2rem]",
     t.style === "brutalism"
       ? "border-[3px] border-black shadow-brutal-lg"
       : t.style === "retro"
@@ -219,7 +239,17 @@ function portfolioVisual(ctx: RenderCtx): VNode {
                     ? "border border-[#1f1b16]/20 bg-[#faf6ee] paper-shadow"
                     : t.style === "clay"
                       ? "clay"
-                      : "border border-zinc-900/10 bg-white shadow-[0_30px_80px_-40px_rgba(24,24,27,0.4)]",
+                      : t.style === "terminal"
+                        ? "term-border bg-[#08100b]"
+                        : t.style === "riso"
+                          ? "riso-shadow-accent border-2 border-[#1b1917] bg-[#fbf7ee]"
+                          : t.style === "memphis"
+                            ? "memphis-shadow border-[3px] border-[#111] bg-white"
+                            : t.style === "blueprint"
+                              ? "bp-frame bg-[#0d3766]/70"
+                              : t.style === "solarpunk"
+                                ? "sol-shadow border border-[#2f4a2b]/15 bg-[#fbfcf2]"
+                                : "border border-zinc-900/10 bg-white shadow-[0_30px_80px_-40px_rgba(24,24,27,0.4)]",
   );
 
   return h(
@@ -350,7 +380,7 @@ function ecommerceVisual(ctx: RenderCtx): VNode {
         productTile(lookC, "heart", "Favorit", "Tumbler Bambu 450ml", "Rp165.000", "aspect-[4/3]"),
       ),
     ),
-    t.style === "retro" || t.style === "brutalism"
+    t.style === "retro" || t.style === "brutalism" || t.style === "memphis"
       ? h(
           "div",
           {
@@ -534,6 +564,35 @@ export function heroDeco(ctx: RenderCtx): VNode | null {
       { class: "pointer-events-none absolute inset-0 overflow-hidden" },
       h("div", { class: "clay-blob-a absolute -right-16 top-8 h-56 w-56 rounded-full opacity-60 blur-2xl" }),
       h("div", { class: "clay-blob-b absolute -left-16 bottom-6 h-48 w-48 rounded-full opacity-50 blur-2xl" }),
+    );
+  }
+  if (t.style === "riso") {
+    return h(
+      "div",
+      { class: "pointer-events-none absolute inset-0 overflow-hidden" },
+      h("div", { class: "riso-halftone-accent absolute inset-0 opacity-40" }),
+    );
+  }
+  if (t.style === "memphis") {
+    return h(
+      "div",
+      { class: "pointer-events-none absolute inset-0 overflow-hidden" },
+      h("div", { class: "memphis-confetti absolute inset-0 opacity-40" }),
+    );
+  }
+  if (t.style === "blueprint") {
+    return h(
+      "div",
+      { class: "pointer-events-none absolute inset-0 overflow-hidden" },
+      h("div", { class: "bp-grid absolute inset-0 opacity-50" }),
+    );
+  }
+  if (t.style === "solarpunk") {
+    return h(
+      "div",
+      { class: "pointer-events-none absolute inset-0 overflow-hidden" },
+      h("div", { class: "sol-sun absolute -right-24 top-0 h-96 w-96 rounded-full opacity-70 blur-3xl" }),
+      h("div", { class: "sol-leaf absolute -left-20 bottom-0 h-80 w-80 rounded-full opacity-60 blur-3xl" }),
     );
   }
   return null;

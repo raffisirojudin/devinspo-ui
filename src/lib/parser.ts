@@ -487,7 +487,7 @@ export function applyRefine(spec: DesignSpec, instruction: string): RefineResult
   } else if (
     !newStyle &&
     /\b(terang|light mode|cerah|lebih terang)\b/.test(lower) &&
-    ["glassmorphism", "modern-dark", "synthwave"].includes(next.style)
+    ["glassmorphism", "modern-dark", "synthwave", "terminal", "blueprint"].includes(next.style)
   ) {
     next.style = "minimalist";
     notes.push("gaya diubah ke Minimalist yang lebih terang");
