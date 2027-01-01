@@ -68,7 +68,9 @@ type Align = "left" | "center";
 /** Styles built around an editorial grid use left-aligned section heads. */
 function headAlign(ctx: RenderCtx): Align {
   if (ctx.spec.category === "event") return "center";
-  return ["minimalist", "brutalism", "modern-dark", "retro"].includes(ctx.theme.style) ? "left" : "center";
+  return ["minimalist", "brutalism", "modern-dark", "retro", "editorial", "synthwave"].includes(ctx.theme.style)
+    ? "left"
+    : "center";
 }
 
 function pad2(n: number): string {
@@ -605,9 +607,19 @@ function Features(ctx: RenderCtx, index: number): VNode {
       return FeaturesEditorial(ctx, index);
     case "glassmorphism":
     case "modern-dark":
+    case "aurora":
+    case "synthwave":
       return FeaturesBento(ctx, index);
     case "brutalism":
       return FeaturesNumbered(ctx, index);
+    case "editorial":
+      return FeaturesEditorial(ctx, index);
+    case "clay": {
+      const variant = ctx.variant(3, "features");
+      if (variant === 1) return FeaturesNumbered(ctx, index);
+      if (variant === 2) return FeaturesEditorial(ctx, index);
+      return FeaturesCards(ctx, index);
+    }
     case "corporate": {
       const variant = ctx.variant(3, "features");
       if (variant === 1) return FeaturesNumbered(ctx, index);
@@ -689,7 +701,7 @@ function ProcessCards(ctx: RenderCtx, index: number): VNode {
 }
 
 function Process(ctx: RenderCtx, index: number): VNode {
-  const editorialStyles = ["minimalist", "modern-dark", "glassmorphism"];
+  const editorialStyles = ["minimalist", "modern-dark", "glassmorphism", "editorial", "synthwave"];
   const preferList = editorialStyles.includes(ctx.theme.style) ? ctx.variant(4, "process") !== 0 : ctx.variant(4, "process") === 0;
   return preferList ? ProcessStepsList(ctx, index) : ProcessCards(ctx, index);
 }
@@ -744,6 +756,38 @@ function Stats(ctx: RenderCtx, index: number): VNode {
         h("dt", { class: cx("mt-2 font-mono text-xs leading-snug", t.muted) }, s.label),
       );
     }
+    if (style === "aurora") {
+      return h(
+        "div",
+        { class: "rounded-[1.5rem] border border-white/80 bg-white/70 p-5 text-center shadow-[0_20px_44px_-30px_rgba(79,70,229,0.45)] backdrop-blur sm:p-6" },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: cx("mt-2 text-sm", t.muted) }, s.label),
+      );
+    }
+    if (style === "editorial") {
+      return h(
+        "div",
+        { class: "border-t border-[#1f1b16] pt-5 text-left" },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: "mt-2.5 text-xs uppercase tracking-[0.16em] text-[#6b5f52]" }, s.label),
+      );
+    }
+    if (style === "synthwave") {
+      return h(
+        "div",
+        { class: "neon-border rounded-xl bg-white/[0.03] p-5 text-left" },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: cx("mt-2 font-mono text-xs leading-snug", t.muted) }, s.label),
+      );
+    }
+    if (style === "clay") {
+      return h(
+        "div",
+        { class: "clay-soft rounded-[1.75rem] p-5 text-center sm:p-6" },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: cx("mt-2 text-sm font-semibold", t.muted) }, s.label),
+      );
+    }
     // minimalist & fallback: oversized editorial numbers
     return h(
       "div",
@@ -758,11 +802,15 @@ function Stats(ctx: RenderCtx, index: number): VNode {
       ? "mt-12 grid grid-cols-2 gap-4 lg:grid-cols-4"
       : style === "brutalism" || style === "retro"
         ? "mt-12 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4"
-        : style === "minimalist"
-          ? "mt-12 grid grid-cols-2 gap-x-8 gap-y-10 border-t border-zinc-900/10 pt-10 lg:grid-cols-4"
-          : style === "corporate"
-            ? "mt-12 grid grid-cols-2 gap-x-8 gap-y-8 lg:grid-cols-4"
-            : "mt-12 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4";
+        : style === "aurora" || style === "synthwave" || style === "clay"
+          ? "mt-12 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4"
+          : style === "minimalist"
+            ? "mt-12 grid grid-cols-2 gap-x-8 gap-y-10 border-t border-zinc-900/10 pt-10 lg:grid-cols-4"
+            : style === "editorial"
+              ? "mt-12 grid grid-cols-2 gap-x-8 gap-y-8 lg:grid-cols-4"
+              : style === "corporate"
+                ? "mt-12 grid grid-cols-2 gap-x-8 gap-y-8 lg:grid-cols-4"
+                : "mt-12 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4";
 
   return h(
     "section",
@@ -1105,7 +1153,7 @@ function Team(ctx: RenderCtx, index: number): VNode {
   const { content } = ctx;
   const variant = ctx.variant(3, "team");
   const body =
-    t.style === "minimalist" || (t.style === "brutalism" && variant === 0)
+    t.style === "minimalist" || t.style === "editorial" || (t.style === "brutalism" && variant === 0)
       ? TeamList(ctx)
       : TeamGrid(ctx, variant === 2 ? 1 : 0);
   return h(
@@ -1131,6 +1179,14 @@ function popularCardClass(t: Theme): string {
       return "relative rounded-2xl border border-brand-400/70 bg-white/[0.06] p-7";
     case "retro":
       return "relative rounded-3xl border-2 border-[#2b1b12] bg-[#fffaf0] p-7 shadow-retro-lg";
+    case "aurora":
+      return "relative rounded-[1.75rem] border-2 border-brand-300 bg-white/90 p-7 shadow-[0_28px_70px_-30px_rgba(99,102,241,0.55)] backdrop-blur";
+    case "editorial":
+      return "relative rounded-none border-2 border-[#1f1b16] bg-[#faf6ee] p-7";
+    case "synthwave":
+      return "neon-border relative rounded-xl bg-brand-500/10 p-7";
+    case "clay":
+      return "clay relative rounded-[2rem] p-7 ring-2 ring-brand-300";
     case "minimalist":
     default:
       return "relative rounded-2xl border-2 border-brand-500 bg-white p-7 shadow-[0_24px_60px_-30px_rgba(24,24,27,0.3)]";
@@ -1280,7 +1336,7 @@ function Pricing(ctx: RenderCtx, index: number): VNode {
 function TestimonialsMarquee(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
   const { content } = ctx;
-  const serif = t.style === "retro";
+  const serif = t.style === "retro" || t.style === "editorial";
 
   const card = (tm: (typeof content.testimonials)[number], hidden: boolean) =>
     h(
@@ -1335,13 +1391,13 @@ function Testimonials(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
   const { content } = ctx;
 
-  if (t.style !== "minimalist" && t.style !== "brutalism" && t.style !== "retro") {
+  if (t.style !== "minimalist" && t.style !== "brutalism" && t.style !== "retro" && t.style !== "editorial") {
     const roll = ctx.variant(4, "testimonials");
     if (roll === 1) return TestimonialsMarquee(ctx, index);
   }
 
   // Editorial quote wall: one pull-quote next to two compact notes.
-  if (t.style === "minimalist") {
+  if (t.style === "minimalist" || t.style === "editorial") {
     const [first, ...rest] = content.testimonials;
     return h(
       "section",
@@ -1404,7 +1460,7 @@ function Testimonials(ctx: RenderCtx, index: number): VNode {
 
   const serif = t.style === "retro";
 
-  if (["corporate", "modern-dark", "glassmorphism"].includes(t.style) && ctx.variant(4, "testimonials") === 0) {
+  if (["corporate", "modern-dark", "glassmorphism", "synthwave"].includes(t.style) && ctx.variant(4, "testimonials") === 0) {
     const [first, ...rest] = content.testimonials;
     const ink = t.dark ? "text-white" : "text-zinc-900";
     const softInk = t.dark ? "text-white/80" : "text-zinc-700";
@@ -1652,6 +1708,54 @@ function ctaStyle(t: Theme): CtaStyle {
         sub: "text-base leading-relaxed text-white/65 sm:text-lg",
         note: "text-white/45",
       };
+    case "aurora":
+      return {
+        panel:
+          "relative overflow-hidden rounded-[2.5rem] border border-white/80 bg-gradient-to-br from-white/90 via-white/75 to-brand-50/80 px-6 py-16 text-center shadow-[0_30px_80px_-40px_rgba(79,70,229,0.55)] backdrop-blur sm:px-16 sm:py-20",
+        deco: h(
+          "div",
+          { class: "pointer-events-none absolute inset-0" },
+          h("div", { class: "aurora-a absolute -left-24 -top-28 h-80 w-80 rounded-full opacity-70 blur-[90px]" }),
+          h("div", { class: "aurora-b absolute -bottom-32 -right-20 h-80 w-80 rounded-full opacity-60 blur-[90px]" }),
+        ),
+        heading: "font-display text-4xl font-bold leading-tight tracking-tight text-[#1d1738] sm:text-5xl lg:text-6xl",
+        highlight: "bg-gradient-to-r from-brand-600 to-accent bg-clip-text text-transparent",
+        sub: "text-base leading-relaxed text-[#4b4470] sm:text-lg",
+        note: "text-[#625c86]",
+      };
+    case "editorial":
+      return {
+        panel:
+          "relative overflow-hidden border-y-2 border-[#1f1b16] bg-[#efe8da] px-6 py-16 text-center sm:px-16 sm:py-20",
+        deco: null,
+        heading: "font-display text-4xl font-semibold leading-[1.05] tracking-tight text-[#1f1b16] sm:text-5xl lg:text-6xl",
+        highlight: "italic text-brand-700",
+        sub: "text-base leading-relaxed text-[#4a4036] sm:text-lg",
+        note: "text-[#6b5f52]",
+      };
+    case "synthwave":
+      return {
+        panel: "neon-border relative overflow-hidden rounded-2xl bg-[#120a2e] px-6 py-16 text-center sm:px-16 sm:py-20",
+        deco: h(
+          "div",
+          { class: "pointer-events-none absolute inset-0" },
+          h("div", { class: "sunset absolute inset-x-0 top-0 h-40 opacity-70" }),
+          h("div", { class: "synth-grid absolute inset-0 opacity-40" }),
+        ),
+        heading: "neon-text font-display text-4xl font-extrabold uppercase leading-tight tracking-tight text-white sm:text-5xl",
+        highlight: t.highlight,
+        sub: "text-base leading-relaxed text-white/70 sm:text-lg",
+        note: "text-white/45",
+      };
+    case "clay":
+      return {
+        panel: "clay relative overflow-hidden rounded-[2.5rem] px-6 py-16 text-center sm:px-16 sm:py-20",
+        deco: h("div", { class: "pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-accent/25 blur-2xl" }),
+        heading: "font-display text-4xl font-black leading-[1.05] tracking-tight text-[#2a2550] sm:text-5xl lg:text-6xl",
+        highlight: "text-brand-600",
+        sub: "text-base leading-relaxed text-[#565080] sm:text-lg",
+        note: "text-[#6a648f]",
+      };
     case "retro":
     default:
       return {
@@ -1777,7 +1881,17 @@ function footerHref(ctx: RenderCtx, label: string): string {
 function Footer(ctx: RenderCtx, index: number): VNode {
   const t = ctx.theme;
   const { content, brand } = ctx;
-  const showWordmark = ["minimalist", "brutalism", "modern-dark", "retro", "glassmorphism"].includes(t.style);
+  const showWordmark = [
+    "minimalist",
+    "brutalism",
+    "modern-dark",
+    "retro",
+    "glassmorphism",
+    "aurora",
+    "editorial",
+    "synthwave",
+    "clay",
+  ].includes(t.style);
 
   return h(
     "footer",
@@ -1823,6 +1937,9 @@ function Footer(ctx: RenderCtx, index: number): VNode {
                 t.style === "brutalism" && "uppercase",
                 t.style === "minimalist" && "font-normal italic",
                 t.style === "glassmorphism" && "opacity-[0.08]",
+                t.style === "editorial" && "font-semibold",
+                t.style === "synthwave" && "uppercase opacity-[0.09]",
+                t.style === "clay" && "font-black",
               ),
             },
             brand,

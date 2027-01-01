@@ -17,6 +17,13 @@ const FONTS = {
   fraunces: { google: "Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700", stack: "'Fraunces', Georgia, 'Times New Roman', serif" },
   dm: { google: "DM+Sans:wght@400;500;600;700", stack: "'DM Sans', ui-sans-serif, system-ui, sans-serif" },
   mono: { google: "JetBrains+Mono:wght@500;600;700", stack: "'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace" },
+  outfit: { google: "Outfit:wght@500;600;700;800", stack: "'Outfit', 'Inter', ui-sans-serif, system-ui, sans-serif" },
+  playfair: {
+    google: "Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600",
+    stack: "'Playfair Display', Georgia, 'Times New Roman', serif",
+  },
+  orbitron: { google: "Orbitron:wght@600;700;800;900", stack: "'Orbitron', 'Space Grotesk', sans-serif" },
+  nunito: { google: "Nunito:wght@600;700;800;900", stack: "'Nunito', 'Inter', ui-sans-serif, system-ui, sans-serif" },
 } satisfies Record<string, FontDef>;
 
 type FontKey = keyof typeof FONTS;
@@ -28,6 +35,10 @@ const STYLE_FONTS: Record<StyleId, { display: FontKey; body: FontKey }> = {
   corporate: { display: "jakarta", body: "inter" },
   "modern-dark": { display: "space", body: "inter" },
   retro: { display: "fraunces", body: "dm" },
+  aurora: { display: "outfit", body: "dm" },
+  editorial: { display: "playfair", body: "dm" },
+  synthwave: { display: "orbitron", body: "space" },
+  clay: { display: "nunito", body: "dm" },
 };
 
 const FONT_MOODS: Record<string, { display: FontKey; body: FontKey }> = {
@@ -138,6 +149,26 @@ function heroHeading(style: StyleId, scale: 1 | 2 | 3): string {
       "text-5xl sm:text-6xl lg:text-7xl",
       "text-5xl sm:text-6xl lg:text-7xl xl:text-8xl",
     ],
+    aurora: [
+      "text-4xl sm:text-5xl lg:text-6xl",
+      "text-5xl sm:text-6xl lg:text-7xl",
+      "text-5xl sm:text-6xl lg:text-7xl xl:text-8xl",
+    ],
+    editorial: [
+      "text-5xl sm:text-6xl lg:text-7xl",
+      "text-6xl sm:text-7xl lg:text-8xl",
+      "text-6xl sm:text-7xl lg:text-8xl xl:text-9xl",
+    ],
+    synthwave: [
+      "text-4xl sm:text-5xl lg:text-6xl",
+      "text-5xl sm:text-6xl lg:text-7xl",
+      "text-5xl sm:text-6xl lg:text-7xl xl:text-8xl",
+    ],
+    clay: [
+      "text-4xl sm:text-5xl lg:text-6xl",
+      "text-5xl sm:text-6xl lg:text-7xl",
+      "text-5xl sm:text-6xl lg:text-7xl xl:text-8xl",
+    ],
   };
   const prefixes: Record<StyleId, string> = {
     minimalist: "font-display leading-[1.02] tracking-tight",
@@ -146,6 +177,10 @@ function heroHeading(style: StyleId, scale: 1 | 2 | 3): string {
     corporate: "font-display font-extrabold leading-[1.08] tracking-tight",
     "modern-dark": "font-display font-bold leading-[1.08] tracking-tight",
     retro: "font-display leading-[1.05]",
+    aurora: "font-display font-bold leading-[1.06] tracking-tight",
+    editorial: "font-display font-semibold leading-[1.01] tracking-tight",
+    synthwave: "font-display font-extrabold uppercase leading-[1.06] tracking-tight",
+    clay: "font-display font-black leading-[1.05] tracking-tight",
   };
   return `${prefixes[style]} ${sizes[style][scale - 1]}`;
 }
@@ -242,6 +277,29 @@ summary::-webkit-details-marker { display: none; }
 .retro-stripes { background-image: repeating-linear-gradient(45deg, ${rgba(primary, 0.12)} 0 12px, transparent 12px 24px); }
 .retro-rays { background: repeating-conic-gradient(from 0deg, ${rgba(accent, 0.22)} 0deg 14deg, transparent 14deg 28deg); }
 .retro-dots { background-image: radial-gradient(${rgba(primary, 0.22)} 1.5px, transparent 1.5px); background-size: 18px 18px; }`,
+    aurora: `${gridCss}
+.aurora-glass { background: rgba(255, 255, 255, 0.66); border: 1px solid rgba(255, 255, 255, 0.85); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: 0 18px 40px -24px rgba(76, 61, 180, 0.32); }
+.aurora-a { background: radial-gradient(circle, ${rgba(primary, 0.42)} 0%, transparent 65%); }
+.aurora-b { background: radial-gradient(circle, ${accentGlow} 0%, transparent 65%); }
+.aurora-c { background: radial-gradient(circle, ${rgba(primary, 0.22)} 0%, transparent 65%); }
+.text-gradient { background: linear-gradient(90deg, ${shades[600]}, ${accent}); -webkit-background-clip: text; background-clip: text; color: transparent; }`,
+    editorial: `.rule { height: 1px; background: rgba(31, 27, 22, 0.18); }
+.paper-grain { background-image: radial-gradient(rgba(31, 27, 22, 0.06) 1px, transparent 1px); background-size: 12px 12px; }
+.paper-shadow { box-shadow: 0 24px 50px -38px rgba(31, 27, 22, 0.55); }`,
+    synthwave: `${darkGridCss}
+.neon-border { border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 0 0 1px ${rgba(primary, 0.25)}, 0 0 34px -12px ${rgba(primary, 0.75)}; }
+.neon-text { text-shadow: 0 0 24px ${rgba(primary, 0.65)}; }
+.glow-brand { box-shadow: 0 0 34px -8px ${glow}; }
+.sunset { background: linear-gradient(180deg, ${rgba(accent, 0.42)} 0%, ${rgba(primary, 0.32)} 45%, transparent 100%); }
+.scanlines { background-image: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 4px); }
+.synth-grid { background-image: linear-gradient(to right, ${rgba(accent, 0.16)} 1px, transparent 1px), linear-gradient(to bottom, ${rgba(primary, 0.18)} 1px, transparent 1px); background-size: 44px 44px; }
+.beam-accent { background: radial-gradient(circle, ${rgba(accent, 0.16)} 0%, transparent 65%); }
+.text-gradient { background: linear-gradient(90deg, ${shades[300]}, ${accent}); -webkit-background-clip: text; background-clip: text; color: transparent; }`,
+    clay: `.clay { background: #ffffff; box-shadow: 10px 10px 24px rgba(112, 104, 190, 0.22), -6px -6px 18px rgba(255, 255, 255, 0.9), inset -2px -2px 6px rgba(112, 104, 190, 0.08), inset 2px 2px 6px rgba(255, 255, 255, 0.95); }
+.clay-soft { background: #fbfbff; box-shadow: 6px 6px 16px rgba(112, 104, 190, 0.16), -4px -4px 12px rgba(255, 255, 255, 0.85), inset -1px -1px 4px rgba(112, 104, 190, 0.06); }
+.clay-inset { background: #eef0fb; box-shadow: inset 4px 4px 10px rgba(112, 104, 190, 0.18), inset -4px -4px 10px rgba(255, 255, 255, 0.9); }
+.clay-blob-a { background: ${rgba(primary, 0.32)}; }
+.clay-blob-b { background: ${rgba(accent, 0.3)}; }`,
   };
 
   const radius = radiusCss(spec.radius);
@@ -297,7 +355,7 @@ summary::-webkit-details-marker { display: none; }
 
   const base: Omit<Theme, StyleTokens> = {
     style: spec.style,
-    dark: ["glassmorphism", "modern-dark"].includes(spec.style),
+    dark: ["glassmorphism", "modern-dark", "synthwave"].includes(spec.style),
     primary,
     accent,
     shades,
@@ -613,6 +671,225 @@ summary::-webkit-details-marker { display: none; }
             { class: "pointer-events-none fixed inset-0 z-0 overflow-hidden" },
             h("div", { class: "beam absolute inset-0" }),
             h("div", { class: "bg-grid absolute inset-0" }),
+          ),
+        ],
+      };
+      break;
+
+    case "aurora":
+      partial = {
+        page: "relative overflow-x-hidden bg-[#f6f4ff] text-[#241f45] antialiased font-body",
+        section: "py-20 sm:py-28",
+        sectionLayer: "relative z-10",
+        nav: "sticky top-0 z-50 px-4 pt-4 sm:px-6",
+        navInner: "aurora-glass mx-auto flex h-16 max-w-6xl items-center justify-between rounded-full px-4 sm:px-6",
+        navLink: "text-sm font-medium text-[#4b4470] transition hover:text-[#1d1738]",
+        logoMark: "flex h-8 w-8 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-accent text-xs font-bold text-white shadow-lg",
+        logoText: "font-display text-xl font-bold tracking-tight text-[#1d1738]",
+        eyebrow: "inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/70 px-4 py-1.5 text-xs font-semibold tracking-wide text-brand-700 shadow-sm backdrop-blur",
+        h2: "font-display text-3xl font-bold leading-tight tracking-tight text-[#1d1738] sm:text-4xl lg:text-5xl",
+        h3: "font-display text-xl font-semibold leading-snug text-[#1d1738]",
+        lead: "text-base leading-relaxed text-[#4b4470] sm:text-lg",
+        sub: "text-base leading-relaxed text-[#5a547e]",
+        muted: "text-[#625c86]",
+        card: "rounded-[1.75rem] border border-white/80 bg-white/75 p-7 shadow-[0_24px_60px_-32px_rgba(79,70,229,0.45)] backdrop-blur",
+        cardHover: "transition duration-300 hover:-translate-y-1 hover:bg-white/90 hover:shadow-[0_30px_70px_-30px_rgba(79,70,229,0.55)]",
+        tile: "rounded-[1.75rem] border border-white/80 bg-white/75 shadow-[0_24px_60px_-32px_rgba(79,70,229,0.45)] backdrop-blur overflow-hidden",
+        panel: "rounded-3xl border border-white/80 bg-white/85 p-4 shadow-[0_24px_60px_-24px_rgba(79,70,229,0.45)] backdrop-blur",
+        btnPrimary:
+          "inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-brand-500 via-brand-400 to-accent px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_34px_-16px_rgba(99,102,241,0.85)] transition hover:brightness-105",
+        btnSecondary:
+          "inline-flex items-center justify-center gap-2 rounded-full border border-[#d9d4f5] bg-white/70 px-6 py-3 text-sm font-semibold text-[#2f2960] backdrop-blur transition hover:bg-white",
+        chip: "inline-flex items-center gap-2 rounded-full border border-white/80 bg-white/70 px-4 py-2 text-sm text-[#4b4470] backdrop-blur",
+        iconWrap: "flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-100 to-white text-brand-600 ring-1 ring-white",
+        sectionAlt: "border-y border-white/70 bg-white/40",
+        softBorder: "border-[#e4e0f7]",
+        hoverBg: "hover:bg-white/60",
+        highlight: "bg-gradient-to-r from-brand-600 to-accent bg-clip-text text-transparent",
+        badge: "inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-brand-500 to-accent px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white",
+        statValue: "font-display text-4xl font-bold tracking-tight text-[#1d1738] sm:text-5xl",
+        faqItem: "border-b border-[#e4e0f7]",
+        footer: "border-t border-white/70 bg-white/55 backdrop-blur",
+        footerLink: "text-sm text-[#625c86] transition hover:text-brand-700",
+        input:
+          "w-full rounded-full border border-[#dcd7f5] bg-white/85 px-5 py-3 text-sm text-[#1d1738] placeholder-[#8a85aa] outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-200",
+        avatar: "flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-brand-100 to-brand-50 text-sm font-semibold text-brand-700",
+        tag: "inline-flex items-center rounded-full border border-white/80 bg-white/75 px-3 py-1 text-xs font-medium text-[#4b4470]",
+        bgSoft: "bg-brand-50/80",
+        star: "text-amber-400",
+        check: "text-brand-600",
+        rule: "bg-[#e4e0f7]",
+        label: "text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6d6791]",
+        num: "font-display text-4xl font-bold leading-none text-brand-200",
+        backdrop: [
+          h(
+            "div",
+            { class: "pointer-events-none fixed inset-0 z-0 overflow-hidden" },
+            h("div", { class: "aurora-a absolute -left-40 -top-48 h-[42rem] w-[42rem] rounded-full opacity-70 blur-[120px]" }),
+            h("div", { class: "aurora-b absolute -right-40 top-1/4 h-[36rem] w-[36rem] rounded-full opacity-60 blur-[130px]" }),
+            h("div", { class: "aurora-c absolute bottom-0 left-1/3 h-[30rem] w-[30rem] rounded-full opacity-70 blur-[120px]" }),
+            h("div", { class: "bg-dots absolute inset-0 opacity-40" }),
+          ),
+        ],
+      };
+      break;
+
+    case "editorial":
+      partial = {
+        page: "bg-[#f4efe5] text-[#1f1b16] antialiased font-body overflow-x-hidden",
+        section: "py-20 sm:py-28",
+        sectionLayer: "",
+        nav: "sticky top-0 z-50 border-b border-[#1f1b16]/20 bg-[#f4efe5]/95 backdrop-blur-sm",
+        navInner: "mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8",
+        navLink: "text-sm font-medium text-[#1f1b16]/70 transition hover:text-[#1f1b16] hover:underline hover:underline-offset-4",
+        logoMark: "flex h-8 w-8 items-center justify-center rounded-none border border-[#1f1b16] bg-[#1f1b16] font-display text-sm italic text-[#f4efe5]",
+        logoText: "font-display text-xl font-bold tracking-tight text-[#1f1b16]",
+        eyebrow: "inline-flex items-center gap-2 border-b border-[#1f1b16]/30 pb-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-[#6b5f52]",
+        h2: "font-display text-4xl font-semibold leading-[1.05] tracking-tight text-[#1f1b16] sm:text-5xl",
+        h3: "font-display text-2xl font-semibold leading-tight text-[#1f1b16]",
+        lead: "text-base leading-relaxed text-[#4a4036] sm:text-lg",
+        sub: "text-base leading-relaxed text-[#5d5246]",
+        muted: "text-[#6b5f52]",
+        card: "rounded-none border border-[#1f1b16]/15 bg-[#faf6ee] p-7",
+        cardHover: "transition duration-300 hover:-translate-y-0.5 hover:border-[#1f1b16]/40 hover:shadow-[0_20px_40px_-32px_rgba(31,27,22,0.5)]",
+        tile: "rounded-none border border-[#1f1b16]/15 bg-[#faf6ee] overflow-hidden",
+        panel: "rounded-none border border-[#1f1b16]/20 bg-[#faf6ee] p-4 paper-shadow",
+        btnPrimary:
+          "inline-flex items-center justify-center gap-2 rounded-none bg-[#1f1b16] px-6 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-[#f4efe5] transition hover:bg-brand-700",
+        btnSecondary:
+          "inline-flex items-center justify-center gap-2 rounded-none border border-[#1f1b16] bg-transparent px-6 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-[#1f1b16] transition hover:bg-[#1f1b16] hover:text-[#f4efe5]",
+        chip: "inline-flex items-center gap-2 rounded-none border border-[#1f1b16]/20 bg-transparent px-4 py-2 text-sm text-[#3d342b]",
+        iconWrap: "flex h-11 w-11 items-center justify-center rounded-full border border-[#1f1b16]/25 bg-[#faf6ee] text-brand-700",
+        sectionAlt: "border-y border-[#1f1b16]/20 bg-[#efe8da]",
+        softBorder: "border-[#1f1b16]/20",
+        hoverBg: "hover:bg-[#efe8da]",
+        highlight: "font-normal italic text-brand-700",
+        badge: "inline-flex items-center gap-1 rounded-none bg-brand-700 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-white",
+        statValue: "font-display text-5xl font-semibold leading-none tracking-tight text-[#1f1b16]",
+        faqItem: "border-b border-[#1f1b16]/20",
+        footer: "border-t border-[#1f1b16]/25 bg-[#efe8da]",
+        footerLink: "text-sm text-[#5d5246] transition hover:text-[#1f1b16] hover:underline",
+        input:
+          "w-full rounded-none border border-[#1f1b16]/30 bg-[#faf6ee] px-4 py-3 text-sm text-[#1f1b16] placeholder-[#8a7d6f] outline-none transition focus:border-brand-600 focus:ring-1 focus:ring-brand-300",
+        avatar: "flex h-11 w-11 items-center justify-center rounded-full border border-[#1f1b16]/25 bg-[#efe8da] font-display text-sm italic text-[#1f1b16]",
+        tag: "inline-flex items-center rounded-none border border-[#1f1b16]/20 bg-transparent px-3 py-1 text-xs font-medium uppercase tracking-wider text-[#5d5246]",
+        bgSoft: "bg-[#efe8da]",
+        star: "text-brand-700",
+        check: "text-brand-700",
+        rule: "bg-[#1f1b16]/20",
+        label: "text-[11px] font-semibold uppercase tracking-[0.22em] text-[#6b5f52]",
+        num: "font-display text-4xl italic leading-none text-brand-400",
+        backdrop: [h("div", { class: "paper-grain pointer-events-none fixed inset-0 z-0 opacity-60" })],
+      };
+      break;
+
+    case "synthwave":
+      partial = {
+        page: "relative overflow-x-hidden bg-[#0b0620] text-white antialiased font-body",
+        section: "py-20 sm:py-28",
+        sectionLayer: "relative z-10",
+        nav: "sticky top-0 z-50 border-b border-white/10 bg-[#0b0620]/85 backdrop-blur-xl",
+        navInner: "mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8",
+        navLink: "text-sm font-medium text-white/65 transition hover:text-brand-200",
+        logoMark: "glow-brand flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-400 text-xs font-black text-white",
+        logoText: "font-display text-lg font-bold uppercase tracking-wider text-white neon-text",
+        eyebrow: "inline-flex items-center gap-2 rounded-full border border-brand-400/40 bg-brand-500/10 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.2em] text-brand-200",
+        h2: "font-display text-3xl font-extrabold uppercase leading-tight tracking-tight text-white neon-text sm:text-4xl lg:text-5xl",
+        h3: "font-display text-lg font-bold uppercase leading-snug tracking-wide text-white",
+        lead: "text-base leading-relaxed text-white/70 sm:text-lg",
+        sub: "text-base leading-relaxed text-white/55",
+        muted: "text-white/55",
+        card: "neon-border rounded-xl bg-white/[0.03] p-7",
+        cardHover: "transition duration-300 hover:-translate-y-1 hover:bg-white/[0.06]",
+        tile: "neon-border rounded-xl bg-white/[0.03] overflow-hidden",
+        panel: "neon-border rounded-xl bg-[#120a2e] p-4",
+        btnPrimary: `inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-brand-600 to-brand-400 px-6 py-3 text-sm font-bold uppercase tracking-wider ring-1 ring-accent/60 transition hover:brightness-110 ${onBrand}`,
+        btnSecondary:
+          "inline-flex items-center justify-center gap-2 rounded-lg border border-brand-400/50 bg-white/[0.04] px-6 py-3 text-sm font-bold uppercase tracking-wider text-brand-100 transition hover:bg-brand-500/15",
+        chip: "inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-4 py-2 font-mono text-xs uppercase tracking-wider text-brand-100",
+        iconWrap: "flex h-11 w-11 items-center justify-center rounded-lg border border-brand-400/40 bg-brand-500/10 text-brand-300",
+        sectionAlt: "border-y border-white/10 bg-white/[0.015]",
+        softBorder: "border-white/10",
+        hoverBg: "hover:bg-white/5",
+        highlight: "text-gradient",
+        badge: `inline-flex items-center gap-1 rounded bg-accent px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider ${onAccent}`,
+        statValue: "font-display text-4xl font-extrabold tracking-tight text-white sm:text-5xl",
+        faqItem: "border-b border-white/10",
+        footer: "border-t border-white/10 bg-[#080418]",
+        footerLink: "text-sm text-white/50 transition hover:text-brand-300",
+        input:
+          "w-full rounded-lg border border-white/15 bg-white/[0.04] px-4 py-3 text-sm text-white placeholder-white/35 outline-none transition focus:border-brand-400 focus:bg-white/[0.07]",
+        avatar: `flex h-11 w-11 items-center justify-center rounded-lg bg-brand-500 text-sm font-bold ${onBrand}`,
+        tag: "inline-flex items-center rounded border border-white/15 bg-white/[0.04] px-3 py-1 font-mono text-xs uppercase tracking-wider text-white/75",
+        bgSoft: "bg-white/5",
+        star: "text-accent",
+        check: "text-brand-300",
+        rule: "bg-white/15",
+        label: "font-mono text-[11px] uppercase tracking-[0.22em] text-brand-300",
+        num: "font-display text-4xl font-extrabold leading-none text-white/10",
+        backdrop: [
+          h(
+            "div",
+            { class: "pointer-events-none fixed inset-0 z-0 overflow-hidden" },
+            h("div", { class: "sunset absolute inset-x-0 top-0 h-[34rem]" }),
+            h("div", { class: "synth-grid absolute inset-0 opacity-60" }),
+            h("div", { class: "scanlines absolute inset-0 opacity-60" }),
+            h("div", { class: "beam-accent absolute -bottom-24 left-1/4 h-[26rem] w-[26rem] rounded-full blur-[100px]" }),
+          ),
+        ],
+      };
+      break;
+
+    case "clay":
+      partial = {
+        page: "relative overflow-x-hidden bg-[#f3f4ff] text-[#2a2550] antialiased font-body",
+        section: "py-20 sm:py-24",
+        sectionLayer: "relative z-10",
+        nav: "sticky top-0 z-50 px-4 pt-4 sm:px-6",
+        navInner: "clay mx-auto flex h-16 max-w-6xl items-center justify-between rounded-[1.5rem] px-4 sm:px-6",
+        navLink: "text-sm font-semibold text-[#4d4778] transition hover:text-brand-700",
+        logoMark: `clay flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-400 font-display text-sm font-black ${onBrand}`,
+        logoText: "font-display text-xl font-extrabold tracking-tight text-[#2a2550]",
+        eyebrow: "inline-flex items-center gap-2 rounded-full bg-brand-100 px-4 py-1.5 text-xs font-bold tracking-wide text-brand-700",
+        h2: "font-display text-3xl font-extrabold leading-tight tracking-tight text-[#2a2550] sm:text-4xl lg:text-5xl",
+        h3: "font-display text-xl font-extrabold leading-snug text-[#2a2550]",
+        lead: "text-base leading-relaxed text-[#565080] sm:text-lg",
+        sub: "text-base leading-relaxed text-[#625c8a]",
+        muted: "text-[#6a648f]",
+        card: "clay rounded-[2rem] p-7",
+        cardHover: "transition duration-300 hover:-translate-y-1.5",
+        tile: "clay rounded-[2rem] overflow-hidden",
+        panel: "clay-soft rounded-3xl p-4",
+        btnPrimary: `inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-b from-brand-400 to-brand-600 px-6 py-3 text-sm font-extrabold shadow-[0_12px_22px_-10px_rgba(99,102,241,0.85),inset_0_2px_0_rgba(255,255,255,0.35)] transition hover:-translate-y-0.5 active:translate-y-0 ${onBrand}`,
+        btnSecondary:
+          "clay-soft inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-extrabold text-brand-700 transition hover:-translate-y-0.5",
+        chip: "clay-soft inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-[#4d4778]",
+        iconWrap: "clay-soft flex h-11 w-11 items-center justify-center rounded-2xl text-brand-600",
+        sectionAlt: "bg-white/40",
+        softBorder: "border-[#e2e4f7]",
+        hoverBg: "hover:bg-white/60",
+        highlight: "text-brand-600",
+        badge: `inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider ${onAccent}`,
+        statValue: "font-display text-4xl font-black tracking-tight text-[#2a2550] sm:text-5xl",
+        faqItem: "border-b border-[#e2e4f7]",
+        footer: "border-t border-white/70 bg-white/45",
+        footerLink: "text-sm font-medium text-[#625c8a] transition hover:text-brand-700",
+        input:
+          "clay-inset w-full rounded-2xl px-5 py-3 text-sm text-[#2a2550] placeholder-[#8f8ab0] outline-none transition focus:ring-2 focus:ring-brand-300",
+        avatar: "clay-soft flex h-11 w-11 items-center justify-center rounded-2xl text-sm font-extrabold text-brand-700",
+        tag: "inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-bold text-[#565080] shadow-sm",
+        bgSoft: "bg-[#eef0fb]",
+        star: "text-amber-400",
+        check: "text-brand-600",
+        rule: "bg-[#dfe2f5]",
+        label: "text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#77719e]",
+        num: "font-display text-4xl font-black leading-none text-brand-200",
+        backdrop: [
+          h(
+            "div",
+            { class: "pointer-events-none fixed inset-0 z-0 overflow-hidden" },
+            h("div", { class: "clay-blob-a absolute -left-32 top-10 h-80 w-80 rounded-full opacity-70 blur-[80px]" }),
+            h("div", { class: "clay-blob-b absolute -right-24 top-1/3 h-96 w-96 rounded-full opacity-60 blur-[90px]" }),
           ),
         ],
       };

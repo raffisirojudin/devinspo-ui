@@ -6,7 +6,11 @@ export type StyleId =
   | "brutalism"
   | "corporate"
   | "modern-dark"
-  | "retro";
+  | "retro"
+  | "aurora"
+  | "editorial"
+  | "synthwave"
+  | "clay";
 
 export type CategoryId = "saas" | "portfolio" | "ecommerce" | "agency" | "event";
 

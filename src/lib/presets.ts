@@ -15,7 +15,7 @@ export const STYLES: StylePreset[] = [
     name: "Minimalist",
     tagline: "Bersih, lapang, editorial",
     recommendedPalette: "stone",
-    keywords: ["minimal", "minimalis", "bersih", "clean", "editorial", "simple", "simpel"],
+    keywords: ["minimal", "minimalis", "bersih", "clean", "simple", "simpel"],
   },
   {
     id: "glassmorphism",
@@ -51,6 +51,34 @@ export const STYLES: StylePreset[] = [
     tagline: "Hangat, klasik, playful",
     recommendedPalette: "orange",
     keywords: ["retro", "vintage", "klasik", "70an", "80an", "groovy", "hangat", "playful"],
+  },
+  {
+    id: "aurora",
+    name: "Aurora",
+    tagline: "Pastel bercahaya, gradasi lembut",
+    recommendedPalette: "violet",
+    keywords: ["aurora", "pastel", "gradasi", "gradient", "dreamy", "mesh", "lembut", "soft", "cahaya", "warna lembut"],
+  },
+  {
+    id: "editorial",
+    name: "Editorial",
+    tagline: "Serif majalah, ritme baca rapi",
+    recommendedPalette: "stone",
+    keywords: ["editorial", "majalah", "magazine", "koran", "newspaper", "jurnal", "serif", "tipografi", "typographic", "cetak", "artikel"],
+  },
+  {
+    id: "synthwave",
+    name: "Synthwave",
+    tagline: "Neon gelap, grid retro-futuristik",
+    recommendedPalette: "violet",
+    keywords: ["synthwave", "synth", "cyberpunk", "cyber", "retrowave", "vaporwave", "arcade", "miami", "neon gelap", "grid neon"],
+  },
+  {
+    id: "clay",
+    name: "Clay",
+    tagline: "Bulat kenyal, lembut 3D",
+    recommendedPalette: "sky",
+    keywords: ["clay", "claymorphism", "neumorphism", "neumorfik", "kenyal", "bouncy", "timbul", "gelembung", "bubble", "chunky", "lucu", "ceria", "colorful", "warna-warni", "soft ui"],
   },
 ];
 
@@ -211,6 +239,26 @@ export const EXAMPLE_PROMPTS: { label: string; prompt: string }[] = [
     prompt:
       "Portfolio fotografer dengan gaya retro playful warna hijau, tampilkan galeri karya, statistik pengalaman, dan ajakan menghubungi.",
   },
+  {
+    label: "SaaS aurora pastel",
+    prompt:
+      "Landing page SaaS kolaborasi tim dengan gaya aurora pastel warna ungu, suasana lembut dan bercahaya, lengkap dengan fitur, harga, dan testimoni.",
+  },
+  {
+    label: "Studio editorial serif",
+    prompt:
+      "Landing page studio arsitektur bergaya editorial majalah, tipografi serif, warna netral hangat, ada studi kasus, proses kerja, dan testimoni klien.",
+  },
+  {
+    label: "Event synthwave neon",
+    prompt:
+      "Landing page festival musik elektronik dengan gaya synthwave neon gelap, daftar lineup, harga tiket 3 tier, dan FAQ.",
+  },
+  {
+    label: "Toko online clay ceria",
+    prompt:
+      "Landing page toko online perlengkapan anak dengan gaya clay ceria warna-warni, tampilkan produk unggulan, ulasan pembeli, dan FAQ.",
+  },
 ];
 
 export const REFINE_SUGGESTIONS = [
@@ -222,6 +270,10 @@ export const REFINE_SUGGESTIONS = [
   "Ganti font ke serif elegan",
   "Buat sudut lebih tegas",
   "Ganti gaya ke glassmorphism",
+  "Ganti gaya ke aurora",
+  "Ganti gaya ke editorial",
+  "Ganti gaya ke synthwave",
+  "Ganti gaya ke clay",
 ];
 
 export const QUICK_STYLE_LIST = STYLES;

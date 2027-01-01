@@ -16,6 +16,7 @@ import { cx } from "@/lib/cx";
 import { formatBytes } from "@/lib/format";
 import { injectPreviewGuards } from "@/lib/generator/script";
 import { annotatePreviewSections, injectTextEditor, renderInspireHtml } from "@/lib/inspire";
+import { STYLES } from "@/lib/presets";
 import { useWorkspace } from "@/lib/store";
 import type { DeviceId } from "@/lib/types";
 import ElementToolbar, { type SelectedElement } from "./ElementToolbar";
@@ -27,7 +28,7 @@ const DEVICES: { id: DeviceId; label: string; hint: string; icon: ComponentType<
   { id: "mobile", label: "Mobile", hint: "390 px", icon: Smartphone },
 ];
 
-const DEMO_STYLES = ["minimalist", "glassmorphism", "brutalism", "corporate", "modern-dark", "retro"] as const;
+const DEMO_STYLES = STYLES.map((style) => style.id);
 
 const EDITOR_HOST_SOURCE = "devinspo-inspire-host";
 
@@ -133,13 +134,13 @@ function EmptyState() {
         untuk memoles warna, bentuk, font, dan bagiannya langsung di sini.
       </p>
 
-      <div className="mt-7 flex animate-fade-up items-center gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5">
+      <div className="mt-7 flex max-w-md animate-fade-up flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5">
         {DEMO_STYLES.map((style) => (
           <StyleSwatch key={style} style={style} primary="#6366f1" accent="#f59e0b" />
         ))}
       </div>
       <p className="mt-2.5 animate-fade-up text-[11px] text-zinc-600">
-        6 gaya visual · 5 kategori · 10 palet + warna kustom
+        {STYLES.length} gaya visual · 5 kategori · 10 palet + warna kustom
       </p>
 
       <div className="mt-7 flex animate-fade-up flex-wrap items-center justify-center gap-2">

@@ -11,7 +11,7 @@ function radial(theme: Theme, alpha: number): string {
 /** Soft glow is only used on dark themes; light styles stay crisp. */
 function visualGlow(ctx: RenderCtx, alpha = 0.28): VNode | null {
   const t = ctx.theme;
-  if (t.style === "glassmorphism" || t.style === "modern-dark") {
+  if (t.style === "glassmorphism" || t.style === "modern-dark" || t.style === "synthwave") {
     return h("div", { class: cx("pointer-events-none absolute -inset-10 blur-3xl", radial(t, alpha)) });
   }
   return null;
@@ -29,6 +29,14 @@ function frameClass(t: Theme): string {
       return "relative rounded-2xl border border-slate-200 bg-white p-2.5 shadow-soft";
     case "modern-dark":
       return "relative rounded-2xl border border-white/10 bg-[#0d0d15] p-2.5 shadow-2xl shadow-black/60";
+    case "aurora":
+      return "relative rounded-[2rem] border border-white/80 bg-white/80 p-2.5 shadow-[0_30px_80px_-40px_rgba(79,70,229,0.5)] backdrop-blur";
+    case "editorial":
+      return "relative rounded-none border border-[#1f1b16]/20 bg-[#faf6ee] p-2.5 paper-shadow";
+    case "synthwave":
+      return "neon-border relative rounded-xl bg-[#120a2e] p-2.5";
+    case "clay":
+      return "clay relative rounded-[2rem] p-2.5";
     case "minimalist":
     default:
       return "relative rounded-2xl border border-zinc-900/10 bg-white p-2.5 shadow-[0_30px_80px_-40px_rgba(24,24,27,0.4)]";
@@ -185,7 +193,14 @@ function portfolioVisual(ctx: RenderCtx): VNode {
   const gradClass = `bg-[linear-gradient(145deg,${c1},${c2}_55%,${c3})]`;
 
   const frame = cx(
-    "relative overflow-hidden rounded-[2rem]",
+    "relative overflow-hidden",
+    t.style === "brutalism" || t.style === "editorial"
+      ? "rounded-none"
+      : t.style === "clay"
+        ? "rounded-[2.5rem]"
+        : t.style === "synthwave"
+          ? "rounded-xl"
+          : "rounded-[2rem]",
     t.style === "brutalism"
       ? "border-[3px] border-black shadow-brutal-lg"
       : t.style === "retro"
@@ -194,9 +209,17 @@ function portfolioVisual(ctx: RenderCtx): VNode {
           ? "glass-strong"
           : t.style === "modern-dark"
             ? "border border-white/10 bg-white/[0.03]"
-            : t.style === "corporate"
-              ? "border border-slate-200 bg-white shadow-soft"
-              : "border border-zinc-900/10 bg-white shadow-[0_30px_80px_-40px_rgba(24,24,27,0.4)]",
+            : t.style === "synthwave"
+              ? "neon-border bg-[#120a2e]"
+              : t.style === "corporate"
+                ? "border border-slate-200 bg-white shadow-soft"
+                : t.style === "aurora"
+                  ? "border border-white/80 bg-white/80 shadow-[0_30px_80px_-40px_rgba(79,70,229,0.5)] backdrop-blur"
+                  : t.style === "editorial"
+                    ? "border border-[#1f1b16]/20 bg-[#faf6ee] paper-shadow"
+                    : t.style === "clay"
+                      ? "clay"
+                      : "border border-zinc-900/10 bg-white shadow-[0_30px_80px_-40px_rgba(24,24,27,0.4)]",
   );
 
   return h(
@@ -495,6 +518,22 @@ export function heroDeco(ctx: RenderCtx): VNode | null {
       { class: "pointer-events-none absolute inset-0 overflow-hidden" },
       h("div", { class: "retro-rays absolute -right-32 -top-32 h-[26rem] w-[26rem] rounded-full opacity-70" }),
       h("div", { class: "retro-dots absolute -left-10 bottom-0 h-56 w-56 rounded-full opacity-60" }),
+    );
+  }
+  if (t.style === "synthwave") {
+    return h(
+      "div",
+      { class: "pointer-events-none absolute inset-0 overflow-hidden" },
+      h("div", { class: "sunset absolute inset-x-0 top-0 h-72 opacity-70" }),
+      h("div", { class: "scanlines absolute inset-0 opacity-50" }),
+    );
+  }
+  if (t.style === "clay") {
+    return h(
+      "div",
+      { class: "pointer-events-none absolute inset-0 overflow-hidden" },
+      h("div", { class: "clay-blob-a absolute -right-16 top-8 h-56 w-56 rounded-full opacity-60 blur-2xl" }),
+      h("div", { class: "clay-blob-b absolute -left-16 bottom-6 h-48 w-48 rounded-full opacity-50 blur-2xl" }),
     );
   }
   return null;

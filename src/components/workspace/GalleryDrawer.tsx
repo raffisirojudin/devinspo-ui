@@ -10,8 +10,16 @@ import { EngineTag, IconButton, MetaChip } from "./ui";
 
 function radiusFor(spec: DesignSpec | null): number {
   if (!spec) return 12;
-  if (spec.radius === "sharp" || spec.style === "brutalism") return 2;
-  if (spec.radius === "round" || spec.style === "glassmorphism" || spec.style === "retro") return 14;
+  if (spec.radius === "sharp" || spec.style === "brutalism" || spec.style === "editorial") return 2;
+  if (
+    spec.radius === "round" ||
+    spec.style === "glassmorphism" ||
+    spec.style === "retro" ||
+    spec.style === "aurora" ||
+    spec.style === "clay"
+  ) {
+    return 14;
+  }
   return 7;
 }
 
@@ -20,29 +28,52 @@ function DesignThumb({ spec }: { spec: DesignSpec | null }) {
   const style = spec?.style ?? "minimalist";
   const primary = spec?.primary ?? "#6366f1";
   const accent = spec?.accent ?? "#f59e0b";
-  const dark = style === "modern-dark" || style === "glassmorphism";
+  const dark = style === "modern-dark" || style === "glassmorphism" || style === "synthwave";
   const brutal = style === "brutalism";
   const retro = style === "retro";
   const minimal = style === "minimalist";
+  const editorial = style === "editorial";
+  const clay = style === "clay";
+  const aurora = style === "aurora";
   const brand = spec?.brandName ?? "Brand";
   const radius = radiusFor(spec);
 
   const background = dark
     ? style === "glassmorphism"
       ? `radial-gradient(circle at 14% 12%, ${primary}77, transparent 58%), radial-gradient(circle at 88% 88%, ${accent}66, transparent 56%), #110b23`
-      : `radial-gradient(circle at 80% 10%, ${primary}55, transparent 55%), #08080f`
+      : style === "synthwave"
+        ? `radial-gradient(circle at 50% 0%, ${accent}66, transparent 55%), #0b0620`
+        : `radial-gradient(circle at 80% 10%, ${primary}55, transparent 55%), #08080f`
     : brutal
       ? "#f3ecdf"
       : retro
         ? "#fff1d6"
         : minimal
           ? "#f5f4f0"
-          : "#ffffff";
+          : editorial
+            ? "#f4efe5"
+            : clay
+              ? "#f3f4ff"
+              : aurora
+                ? `radial-gradient(circle at 14% 10%, ${primary}33, transparent 55%), radial-gradient(circle at 88% 88%, ${accent}33, transparent 55%), #f6f4ff`
+                : "#ffffff";
 
-  const ink = dark ? "#ffffff" : retro || brutal ? "#1f1712" : "#18181b";
+  const ink = dark ? "#ffffff" : retro || brutal || editorial ? "#1f1712" : clay || aurora ? "#241f45" : "#18181b";
   const soft = dark ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.18)";
-  const cardBg = dark ? "rgba(255,255,255,0.07)" : brutal ? "#ffffff" : "rgba(255,255,255,0.72)";
-  const cardBorder = dark ? "rgba(255,255,255,0.12)" : brutal ? "#111" : "rgba(0,0,0,0.08)";
+  const cardBg = dark
+    ? "rgba(255,255,255,0.07)"
+    : brutal || editorial || clay
+      ? "#ffffff"
+      : aurora
+        ? "rgba(255,255,255,0.78)"
+        : "rgba(255,255,255,0.72)";
+  const cardBorder = dark
+    ? "rgba(255,255,255,0.12)"
+    : brutal
+      ? "#111"
+      : editorial
+        ? "rgba(31,27,22,0.2)"
+        : "rgba(0,0,0,0.08)";
 
   return (
     <div
