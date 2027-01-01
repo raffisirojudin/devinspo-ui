@@ -27,7 +27,8 @@ function radiusFor(spec: DesignSpec | null): number {
     spec.style === "aurora" ||
     spec.style === "clay" ||
     spec.style === "memphis" ||
-    spec.style === "solarpunk"
+    spec.style === "solarpunk" ||
+    spec.style === "3d"
   ) {
     return 14;
   }
@@ -44,7 +45,8 @@ function DesignThumb({ spec }: { spec: DesignSpec | null }) {
     style === "glassmorphism" ||
     style === "synthwave" ||
     style === "terminal" ||
-    style === "blueprint";
+    style === "blueprint" ||
+    style === "3d";
   const brutal = style === "brutalism";
   const retro = style === "retro";
   const minimal = style === "minimalist";
@@ -56,6 +58,7 @@ function DesignThumb({ spec }: { spec: DesignSpec | null }) {
   const riso = style === "riso";
   const memphis = style === "memphis";
   const solarpunk = style === "solarpunk";
+  const threeD = style === "3d";
   const brand = spec?.brandName ?? "Brand";
   const radius = radiusFor(spec);
 
@@ -68,7 +71,9 @@ function DesignThumb({ spec }: { spec: DesignSpec | null }) {
           ? "#050806"
           : blueprint
             ? `linear-gradient(rgba(255,255,255,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.07) 1px, transparent 1px), #0a2f5c`
-            : `radial-gradient(circle at 80% 10%, ${primary}55, transparent 55%), #08080f`
+            : threeD
+              ? `radial-gradient(circle at 18% 12%, ${primary}66, transparent 48%), radial-gradient(circle at 84% 78%, ${accent}55, transparent 46%), linear-gradient(rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.06) 1px, transparent 1px), #070a1c`
+              : `radial-gradient(circle at 80% 10%, ${primary}55, transparent 55%), #08080f`
     : brutal
       ? "#f3ecdf"
       : retro
@@ -108,7 +113,9 @@ function DesignThumb({ spec }: { spec: DesignSpec | null }) {
       ? "#08100b"
       : blueprint
         ? "rgba(13,55,102,0.7)"
-        : "rgba(255,255,255,0.07)"
+        : threeD
+          ? "rgba(255,255,255,0.08)"
+          : "rgba(255,255,255,0.07)"
     : brutal || editorial || clay || memphis
       ? "#ffffff"
       : riso
@@ -249,7 +256,11 @@ function DesignThumb({ spec }: { spec: DesignSpec | null }) {
               background: cardBg,
               border: `1px solid ${cardBorder}`,
               borderRadius: brutal ? 2 : radius > 10 ? 8 : 6,
-              boxShadow: brutal ? "1.5px 1.5px 0 #111" : undefined,
+              boxShadow: brutal
+                ? "1.5px 1.5px 0 #111"
+                : threeD
+                  ? `0 6px 12px -6px ${primary}99, inset 0 1px 0 rgba(255,255,255,0.18)`
+                  : undefined,
             }}
           >
             <span

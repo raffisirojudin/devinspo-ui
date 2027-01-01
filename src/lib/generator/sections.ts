@@ -631,6 +631,8 @@ function Features(ctx: RenderCtx, index: number): VNode {
       return FeaturesNumbered(ctx, index);
     case "solarpunk":
       return FeaturesCards(ctx, index);
+    case "3d":
+      return FeaturesBento(ctx, index);
     case "memphis":
     case "clay": {
       const variant = ctx.variant(3, "features");
@@ -846,6 +848,14 @@ function Stats(ctx: RenderCtx, index: number): VNode {
         h("dt", { class: cx("mt-2 text-sm", t.muted) }, s.label),
       );
     }
+    if (style === "3d") {
+      return h(
+        "div",
+        { class: "d3-surface d3-tilt rounded-2xl p-5 text-center sm:p-6" },
+        h("dd", { class: t.statValue }, s.value),
+        h("dt", { class: cx("mt-2 text-sm", t.muted) }, s.label),
+      );
+    }
     // minimalist & fallback: oversized editorial numbers
     return h(
       "div",
@@ -867,7 +877,8 @@ function Stats(ctx: RenderCtx, index: number): VNode {
             style === "riso" ||
             style === "memphis" ||
             style === "blueprint" ||
-            style === "solarpunk"
+            style === "solarpunk" ||
+            style === "3d"
           ? "mt-12 grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4"
           : style === "minimalist"
             ? "mt-12 grid grid-cols-2 gap-x-8 gap-y-10 border-t border-zinc-900/10 pt-10 lg:grid-cols-4"
@@ -1262,6 +1273,8 @@ function popularCardClass(t: Theme): string {
       return "bp-frame relative rounded-none bg-[#114277]/80 p-7";
     case "solarpunk":
       return "sol-card sol-shadow relative border-2 border-brand-500 bg-[#fbfcf2] p-7";
+    case "3d":
+      return "d3-surface d3-tilt relative rounded-3xl p-7 ring-1 ring-brand-400/50";
     case "minimalist":
     default:
       return "relative rounded-2xl border-2 border-brand-500 bg-white p-7 shadow-[0_24px_60px_-30px_rgba(24,24,27,0.3)]";
@@ -1878,6 +1891,21 @@ function ctaStyle(t: Theme): CtaStyle {
         sub: "text-base leading-relaxed text-sky-100/75 sm:text-lg",
         note: "font-mono text-xs text-sky-100/55",
       };
+    case "3d":
+      return {
+        panel: "d3-surface relative overflow-hidden rounded-[2.5rem] px-6 py-16 text-center sm:px-16 sm:py-20",
+        deco: h(
+          "div",
+          { class: "pointer-events-none absolute inset-0" },
+          h("div", { class: "d3-orb d3-float-a absolute -left-20 -top-24 h-64 w-64 opacity-50" }),
+          h("div", { class: "d3-orb d3-orb-accent d3-float-b absolute -bottom-28 -right-16 h-60 w-60 opacity-40" }),
+          h("div", { class: "d3-ring d3-tumble-a absolute right-10 top-8 h-20 w-20 opacity-40" }),
+        ),
+        heading: "text-gradient3d font-display text-4xl font-extrabold leading-[1.03] tracking-tight sm:text-5xl lg:text-6xl",
+        highlight: t.highlight,
+        sub: "text-base leading-relaxed text-white/70 sm:text-lg",
+        note: "text-white/50",
+      };
     case "solarpunk":
       return {
         panel: "sol-card sol-shadow relative overflow-hidden border border-[#2f4a2b]/15 bg-[#fbfcf2] px-6 py-16 text-center sm:px-16 sm:py-20",
@@ -2032,6 +2060,7 @@ function Footer(ctx: RenderCtx, index: number): VNode {
     "memphis",
     "blueprint",
     "solarpunk",
+    "3d",
   ].includes(t.style);
 
   return h(
@@ -2084,6 +2113,7 @@ function Footer(ctx: RenderCtx, index: number): VNode {
                 t.style === "terminal" && "uppercase opacity-[0.08]",
                 t.style === "riso" && "uppercase",
                 t.style === "blueprint" && "font-mono uppercase opacity-[0.09]",
+                t.style === "3d" && "opacity-[0.08]",
               ),
             },
             brand,

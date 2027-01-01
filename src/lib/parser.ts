@@ -124,7 +124,7 @@ function hasKeyword(text: string, keyword: string): boolean {
 
 export function detectStyle(text: string): StyleId | null {
   const t = text.toLowerCase();
-  const explicit = t.match(/\b(?:gaya|style|nuansa|bertema|tema)\s*[:=]?\s*([a-z-]+)/);
+  const explicit = t.match(/\b(?:gaya|style|nuansa|bertema|tema)\s*[:=]?\s*([a-z0-9-]+)/);
   if (explicit) {
     const word = explicit[1];
     for (const s of STYLES) {
@@ -487,7 +487,7 @@ export function applyRefine(spec: DesignSpec, instruction: string): RefineResult
   } else if (
     !newStyle &&
     /\b(terang|light mode|cerah|lebih terang)\b/.test(lower) &&
-    ["glassmorphism", "modern-dark", "synthwave", "terminal", "blueprint"].includes(next.style)
+    ["glassmorphism", "modern-dark", "synthwave", "terminal", "blueprint", "3d"].includes(next.style)
   ) {
     next.style = "minimalist";
     notes.push("gaya diubah ke Minimalist yang lebih terang");

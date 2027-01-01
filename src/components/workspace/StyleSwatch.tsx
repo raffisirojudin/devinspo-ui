@@ -203,6 +203,38 @@ export function StyleSwatch({ style, primary, accent }: { style: StyleId; primar
           <span className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-amber-300" />
         </span>
       );
+    case "3d":
+      return (
+        <span
+          className={cx(base, "bg-[#070a1c]")}
+          style={{
+            background: `radial-gradient(circle at 22% 18%, ${primary}88 0%, transparent 52%), radial-gradient(circle at 82% 78%, ${accent}66 0%, transparent 50%), #070a1c`,
+          }}
+        >
+          <span
+            className="absolute left-2 top-2 h-4 w-4 rounded-full"
+            style={{
+              background: `radial-gradient(circle at 32% 28%, #fff 0%, ${primary} 55%, #0b1026 100%)`,
+              boxShadow: `0 3px 7px -1px ${primary}`,
+            }}
+          />
+          <span
+            className="absolute bottom-2 right-2 h-3 w-3 rotate-[18deg] rounded-[4px] border border-white/50"
+            style={{
+              background: "linear-gradient(135deg, rgba(255,255,255,0.5), rgba(255,255,255,0.08))",
+              boxShadow: `3px 3px 0 -1px ${accent}88`,
+            }}
+          />
+          <span
+            className="absolute bottom-0 left-0 right-0 h-2.5 opacity-70"
+            style={{
+              background: `repeating-linear-gradient(90deg, ${primary}77 0 1px, transparent 1px 5px), repeating-linear-gradient(0deg, ${primary}77 0 1px, transparent 1px 4px)`,
+              maskImage: "linear-gradient(to top, black, transparent)",
+              WebkitMaskImage: "linear-gradient(to top, black, transparent)",
+            }}
+          />
+        </span>
+      );
     case "retro":
     default:
       return (

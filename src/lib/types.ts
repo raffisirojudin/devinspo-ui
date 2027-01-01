@@ -15,7 +15,8 @@ export type StyleId =
   | "riso"
   | "memphis"
   | "blueprint"
-  | "solarpunk";
+  | "solarpunk"
+  | "3d";
 
 export type CategoryId = "saas" | "portfolio" | "ecommerce" | "agency" | "event";
 

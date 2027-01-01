@@ -67,7 +67,7 @@ export type BackupParseResult =
   | { ok: true; backup: WorkspaceBackup; counts: { versions: number; gallery: number; chat: number } }
   | { ok: false; error: string };
 
-const STYLE_IDS: StyleId[] = ["minimalist", "glassmorphism", "brutalism", "corporate", "modern-dark", "retro", "aurora", "editorial", "synthwave", "clay", "terminal", "riso", "memphis", "blueprint", "solarpunk"];
+const STYLE_IDS: StyleId[] = ["minimalist", "glassmorphism", "brutalism", "corporate", "modern-dark", "retro", "aurora", "editorial", "synthwave", "clay", "terminal", "riso", "memphis", "blueprint", "solarpunk", "3d"];
 const CATEGORY_IDS: CategoryId[] = ["saas", "portfolio", "ecommerce", "agency", "event"];
 const DEVICES: DeviceId[] = ["desktop", "tablet", "mobile"];
 const TONES = new Set<string>([...INSPIRE_TONES.map((tone) => tone.id), "original", "custom"]);

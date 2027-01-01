@@ -16,7 +16,8 @@ function visualGlow(ctx: RenderCtx, alpha = 0.28): VNode | null {
     t.style === "modern-dark" ||
     t.style === "synthwave" ||
     t.style === "terminal" ||
-    t.style === "blueprint"
+    t.style === "blueprint" ||
+    t.style === "3d"
   ) {
     return h("div", { class: cx("pointer-events-none absolute -inset-10 blur-3xl", radial(t, alpha)) });
   }
@@ -53,6 +54,8 @@ function frameClass(t: Theme): string {
       return "bp-frame relative rounded-none bg-[#0d3766]/70 p-2.5";
     case "solarpunk":
       return "sol-card sol-shadow relative border border-[#2f4a2b]/15 bg-[#fbfcf2] p-2.5";
+    case "3d":
+      return "d3-surface d3-tilt relative rounded-[2rem] p-2.5";
     case "minimalist":
     default:
       return "relative rounded-2xl border border-zinc-900/10 bg-white p-2.5 shadow-[0_30px_80px_-40px_rgba(24,24,27,0.4)]";
@@ -249,7 +252,9 @@ function portfolioVisual(ctx: RenderCtx): VNode {
                               ? "bp-frame bg-[#0d3766]/70"
                               : t.style === "solarpunk"
                                 ? "sol-shadow border border-[#2f4a2b]/15 bg-[#fbfcf2]"
-                                : "border border-zinc-900/10 bg-white shadow-[0_30px_80px_-40px_rgba(24,24,27,0.4)]",
+                                : t.style === "3d"
+                                  ? "d3-surface d3-tilt"
+                                  : "border border-zinc-900/10 bg-white shadow-[0_30px_80px_-40px_rgba(24,24,27,0.4)]",
   );
 
   return h(
@@ -380,7 +385,7 @@ function ecommerceVisual(ctx: RenderCtx): VNode {
         productTile(lookC, "heart", "Favorit", "Tumbler Bambu 450ml", "Rp165.000", "aspect-[4/3]"),
       ),
     ),
-    t.style === "retro" || t.style === "brutalism" || t.style === "memphis"
+    t.style === "retro" || t.style === "brutalism" || t.style === "memphis" || t.style === "3d"
       ? h(
           "div",
           {
@@ -593,6 +598,14 @@ export function heroDeco(ctx: RenderCtx): VNode | null {
       { class: "pointer-events-none absolute inset-0 overflow-hidden" },
       h("div", { class: "sol-sun absolute -right-24 top-0 h-96 w-96 rounded-full opacity-70 blur-3xl" }),
       h("div", { class: "sol-leaf absolute -left-20 bottom-0 h-80 w-80 rounded-full opacity-60 blur-3xl" }),
+    );
+  }
+  if (t.style === "3d") {
+    return h(
+      "div",
+      { class: "pointer-events-none absolute inset-0 overflow-hidden", "aria-hidden": "true" },
+      h("div", { class: "d3-ring d3-tumble-a absolute -right-16 top-24 h-40 w-40 opacity-25" }),
+      h("div", { class: "d3-cube d3-float-b absolute left-[4%] top-40 hidden h-14 w-14 opacity-70 sm:block" }),
     );
   }
   return null;

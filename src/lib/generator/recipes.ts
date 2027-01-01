@@ -51,6 +51,7 @@ const ALL_STYLES: StyleId[] = [
   "memphis",
   "blueprint",
   "solarpunk",
+  "3d",
 ];
 
 export const DESIGN_RECIPES: DesignRecipe[] = [
@@ -77,7 +78,7 @@ export const DESIGN_RECIPES: DesignRecipe[] = [
     id: "product-bento",
     name: "Product Bento",
     description: "Fokus ke produk: panel visual padat, kartu fitur, dan ritme grid.",
-    styles: ["glassmorphism", "modern-dark", "corporate", "aurora", "synthwave", "clay", "memphis", "solarpunk"],
+    styles: ["glassmorphism", "modern-dark", "corporate", "aurora", "synthwave", "clay", "memphis", "solarpunk", "3d"],
     motif: "glow",
     prefs: {
       hero: "split",
@@ -115,7 +116,7 @@ export const DESIGN_RECIPES: DesignRecipe[] = [
     id: "calm-grid",
     name: "Calm Grid",
     description: "Simetris dan tenang dengan hero terpusat serta grid yang lapang.",
-    styles: ["corporate", "minimalist", "glassmorphism", "retro", "aurora", "editorial", "clay", "blueprint", "solarpunk"],
+    styles: ["corporate", "minimalist", "glassmorphism", "retro", "aurora", "editorial", "clay", "blueprint", "solarpunk", "3d"],
     motif: "dots",
     prefs: {
       hero: "centered",
@@ -394,6 +395,25 @@ export const DESIGN_RECIPES: DesignRecipe[] = [
       pricing: "stacked",
       testimonials: "marquee",
       faq: "grid",
+      cta: "centered",
+    },
+  },
+  {
+    id: "depth-stage",
+    name: "Depth Stage",
+    description: "Panggung 3D: lapisan melayang, kartu kaca timbul, dan ritme visual yang hidup.",
+    styles: ["3d", "glassmorphism", "aurora", "synthwave"],
+    motif: "glow",
+    prefs: {
+      hero: "split",
+      logos: "row",
+      features: "cards",
+      process: "cards",
+      team: "grid",
+      showcase: "grid",
+      pricing: "stacked",
+      testimonials: "grid",
+      faq: "accordion",
       cta: "centered",
     },
   },

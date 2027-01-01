@@ -115,6 +115,13 @@ export const STYLES: StylePreset[] = [
     recommendedPalette: "emerald",
     keywords: ["solarpunk", "organik", "organic", "botani", "botanical", "taman", "garden", "eco", "sustainable", "ramah lingkungan", "futuristik hijau", "alam terbuka"],
   },
+  {
+    id: "3d",
+    name: "3D Immersive",
+    tagline: "Kedalaman 3D, kartu melayang, parallax",
+    recommendedPalette: "indigo",
+    keywords: ["3d", "3d ui", "ui 3d", "web 3d", "desain 3d", "efek 3d", "gaya 3d", "tampilan 3d", "tiga dimensi", "spatial", "spasial", "immersive", "imersif", "isometric", "isometrik", "parallax", "kedalaman", "depth", "dimensi", "kartu melayang", "floating card", "glass 3d", "interaktif 3d"],
+  },
 ];
 
 export interface CategoryPreset {
@@ -314,6 +321,16 @@ export const EXAMPLE_PROMPTS: { label: string; prompt: string }[] = [
     prompt:
       "Landing page komunitas kota hijau dengan gaya solarpunk organik, warna hijau hangat, program, statistik dampak, dan FAQ.",
   },
+  {
+    label: "SaaS 3D interaktif",
+    prompt:
+      "Landing page SaaS kolaborasi visual dengan gaya 3D UI interaktif, kartu kaca melayang, kedalaman parallax, fitur, harga, dan testimoni.",
+  },
+  {
+    label: "Portfolio 3D spatial",
+    prompt:
+      "Portfolio desainer produk dengan gaya 3D immersive, kartu karya melayang dan efek kedalaman, layanan, karya, dan kontak.",
+  },
 ];
 
 export const REFINE_SUGGESTIONS = [
@@ -334,6 +351,7 @@ export const REFINE_SUGGESTIONS = [
   "Ganti gaya ke memphis",
   "Ganti gaya ke blueprint",
   "Ganti gaya ke solarpunk",
+  "Ganti gaya ke 3d",
 ];
 
 export const QUICK_STYLE_LIST = STYLES;
